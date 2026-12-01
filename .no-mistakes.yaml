@@ -12,6 +12,7 @@ document:
     inventory/specs.json pins the original and sanitized export hashes and the single organization-label substitution.
     inventory/capabilities.json is the 94-operation method/path ledger; planned coverage never enables execution.
 review:
+  max_fix_rounds: 2
   path_instructions:
     - path: "**"
       instructions: |
