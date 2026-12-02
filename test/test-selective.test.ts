@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   DOCS_EXACT_PATHS,
@@ -5,6 +9,7 @@ import {
   SHARED_EXACT_PATHS,
   SHARED_PATH_PREFIXES,
   planSelectiveRun,
+  readChangedFiles,
 } from "../scripts/test-selective.js";
 
 test("empty diff skips tests and typecheck", () => {
@@ -97,4 +102,36 @@ test("path normalization handles Windows separators and leading dot-slash", () =
     files: ["src/cli.ts"],
     fallbackFiles: ["src/cli.ts"],
   });
+});
+
+test("renaming a shared file into docs triggers full-suite fallback", () => {
+  const repo = mkdtempSync(join(tmpdir(), "beyondtrust-axi-selective-git-"));
+  try {
+    const git = (args: string[]) => {
+      const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+      expect(result.status, result.stderr).toBe(0);
+    };
+    git(["init"]);
+    git(["config", "user.email", "test@example.test"]);
+    git(["config", "user.name", "Test"]);
+    mkdirSync(join(repo, "src"), { recursive: true });
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(repo, "src/cli.ts"), "export const main = () => 0;\n");
+    git(["add", "src/cli.ts"]);
+    git(["commit", "-m", "initial"]);
+    git(["mv", "src/cli.ts", "docs/moved.md"]);
+
+    const changed = readChangedFiles(repo, "HEAD");
+    expect(changed.ok).toBe(true);
+    if (!changed.ok) return;
+    expect(changed.files).toEqual(expect.arrayContaining(["src/cli.ts", "docs/moved.md"]));
+    expect(planSelectiveRun(changed.files)).toEqual({
+      mode: "full",
+      reason: "shared or core files changed",
+      files: ["docs/moved.md", "src/cli.ts"],
+      fallbackFiles: ["src/cli.ts"],
+    });
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

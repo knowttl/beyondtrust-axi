@@ -91,20 +91,20 @@ export function planSelectiveRun(changedFiles: readonly string[]): SelectivePlan
   return { mode: "selective", reason: "leaf source or test files changed", files, fallbackFiles: [] };
 }
 
-function readChangedFiles(root: string, baseRef: string): { ok: true; files: string[] } | { ok: false; reason: string } {
+export function readChangedFiles(root: string, baseRef: string): { ok: true; files: string[] } | { ok: false; reason: string } {
   const verify = spawnSync("git", ["rev-parse", "--verify", "--quiet", baseRef], { cwd: root, encoding: "utf8" });
   if (verify.error || verify.status !== 0) {
     return { ok: false, reason: `base ref "${baseRef}" could not be resolved` };
   }
-  const diff = spawnSync("git", ["diff", "--name-only", baseRef], { cwd: root, encoding: "utf8" });
+  const diff = spawnSync("git", ["diff", "--name-only", "--no-renames", "-z", baseRef], { cwd: root, encoding: "utf8" });
   if (diff.error || diff.status !== 0) {
     return { ok: false, reason: `git diff against "${baseRef}" failed` };
   }
-  const untracked = spawnSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" });
+  const untracked = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8" });
   if (untracked.error || untracked.status !== 0) {
     return { ok: false, reason: "git ls-files for untracked files failed" };
   }
-  const files = [...diff.stdout.split(/\r?\n/), ...untracked.stdout.split(/\r?\n/)].map(normalizePath).filter(Boolean);
+  const files = [...diff.stdout.split("\0"), ...untracked.stdout.split("\0")].map(normalizePath).filter(Boolean);
   return { ok: true, files };
 }
 
