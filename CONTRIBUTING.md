@@ -16,7 +16,7 @@ corepack pnpm run docs:check
 corepack pnpm run identifiers:check
 ```
 
-The test:selective script runs the full suite: test, spec:check, docs:check and identifiers:check.
+The test:selective script runs the full suite: lint, test, spec:check, docs:check and identifiers:check.
 The suite is short, so there is no test selection or hand-kept test map.
 The full B1 suite runs under scripts/isolated.ts with isolated HOME, XDG and agent configuration.
 It always exercises the packaged CLI and profile, network and identifier safety baselines.
