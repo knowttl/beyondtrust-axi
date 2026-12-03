@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9](https://github.com/knowttl/beyondtrust-axi/compare/v0.1.8...v0.1.9) (2026-12-03)
+
+
+### Features
+
+* add selective test command with shared-file fallback ([#71](https://github.com/knowttl/beyondtrust-axi/issues/71)) ([d700990](https://github.com/knowttl/beyondtrust-axi/commit/d70099049ed36c45c1328cd3f2936b789947012b))
+
 ## [0.1.8](https://github.com/knowttl/beyondtrust-axi/compare/v0.1.7...v0.1.8) (2026-11-02)
 
 
