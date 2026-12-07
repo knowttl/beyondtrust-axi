@@ -41,7 +41,8 @@
     "docs:generate": "node scripts/generate-docs.ts",
     "docs:check": "node scripts/generate-docs.ts --check",
     "spec:check": "node scripts/specs.ts --check",
-    "identifiers:check": "node scripts/check-identifiers.ts"
+    "identifiers:check": "node scripts/check-identifiers.ts",
+    "prove:guards": "node test/support/prove-guards.ts"
   },
   "dependencies": {
     "@toon-format/toon": "2.3.1",
