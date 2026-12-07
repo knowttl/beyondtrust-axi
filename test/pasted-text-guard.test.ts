@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 type Rules = {
   pastedBstackText: (text: string) => boolean;
@@ -40,4 +41,9 @@ it("one frozen test-quality sentence passes and two fail", () => {
   assert.equal(rules.pastedBstackText(`${frozenSentences[2]}\n`), false);
   assert.equal(rules.pastedBstackText(`${frozenSentences[2]}\n${frozenSentences[3]}\n`), true);
   assert.equal(rules.pastedBstackText(`${frozenSentences[0]} ${frozenSentences[5]}\n`), true);
+});
+
+it("required command checks generated documents", () => {
+  const command = readFileSync(new URL("../scripts/test.ts", import.meta.url), "utf8");
+  assert.ok(command.includes('"scripts/generate-docs.ts", "--check"'));
 });
