@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 type Rules = {
   pastedBstackText: (text: string) => boolean;
@@ -43,7 +47,48 @@ it("one frozen test-quality sentence passes and two fail", () => {
   assert.equal(rules.pastedBstackText(`${frozenSentences[0]} ${frozenSentences[5]}\n`), true);
 });
 
-it("required command checks generated documents", () => {
-  const command = readFileSync(new URL("../scripts/test.ts", import.meta.url), "utf8");
-  assert.ok(command.includes('"scripts/generate-docs.ts", "--check"'));
+type Step = { name: string; args: string[] };
+
+async function freshnessStep(): Promise<Step | undefined> {
+  const module = (await import(new URL("../scripts/steps.ts", import.meta.url).href).catch(() => ({ steps: [] }))) as { steps: Step[] };
+  return module.steps.find((step) => step.name === "docs-fresh");
+}
+
+const docsFreshStep = await freshnessStep();
+
+function runFreshness(step: Step | undefined, docsRoot: string) {
+  assert.ok(step, "the required command defines a docs-fresh step");
+  const repo = fileURLToPath(new URL("../", import.meta.url));
+  return spawnSync(process.execPath, step.args, { cwd: repo, encoding: "utf8", env: { ...process.env, GENERATE_DOCS_ROOT: docsRoot } });
+}
+
+function docsFixture(stale: boolean): string {
+  const dir = mkdtempSync(join(tmpdir(), "docs-fixture-"));
+  for (const path of ["docs/commands.md", "skills/beyondtrust-axi/SKILL.md"]) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    const content = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+    writeFileSync(join(dir, path), stale && path === "docs/commands.md" ? `${content}\nstale\n` : content);
+  }
+  return dir;
+}
+
+it("required command freshness step fails on a stale generated document", () => {
+  const dir = docsFixture(true);
+  try {
+    const result = runFreshness(docsFreshStep, dir);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Generated documentation is stale: docs\/commands.md/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("required command freshness step passes on fresh generated documents", () => {
+  const dir = docsFixture(false);
+  try {
+    const result = runFreshness(docsFreshStep, dir);
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
