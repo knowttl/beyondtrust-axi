@@ -20,7 +20,7 @@ The test:selective script runs the full suite: lint, test, spec:check, docs:chec
 The suite is short, so there is no test selection or hand-kept test map.
 The full B1 suite runs under scripts/isolated.ts with isolated HOME, XDG and agent configuration.
 It always exercises the packaged CLI and profile, network and identifier safety baselines.
-Follow the Test quality rules in [AGENTS.md](AGENTS.md) when writing or reviewing tests.
+Follow the bstack verification skill test quality rules when writing or reviewing tests.
 Use synthetic tenant example and never a live tenant.
 The export is committed byte-for-byte from the approved sanitized artifact, with both hashes and the one organization-label substitution in inventory/specs.json.
 Do not fetch the specification during tests.
