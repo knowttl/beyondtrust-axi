@@ -2,7 +2,9 @@
 
 Use Node.js 24 or later and pnpm through Corepack.
 Checks and the full suite are listed in [CONTRIBUTING.md](CONTRIBUTING.md); run them before review.
-For testing, verification and test quality rules use the bstack verification skill, and for routing use the bstack-mode skill.
+Read the canonical test-quality rules in the verification skill.
+**Test quality.** See docs/testing.md.
+Follow the bstack Non-negotiables in /bstack-mode.
 Tests stay offline with the network-deny guard and synthetic tenant example.
 Never contact a real tenant; commissioning follows the complete build through artium-axi.
 Boundaries and write gates are in [docs/design.md](docs/design.md) and the [README safety section](README.md#safety).

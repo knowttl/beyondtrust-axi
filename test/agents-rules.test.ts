@@ -11,7 +11,7 @@ import {
   hasForbiddenLine,
   bytesUnderLimit,
   linesUnderLimit,
-} from "./support/agents-rules.ts";
+} from "./support/agents-rules.js";
 
 const raw = readFileSync(new URL("../AGENTS.md", import.meta.url));
 const agents = raw.toString("utf8");
@@ -128,16 +128,28 @@ describe("AGENTS.md", () => {
     expect(linesUnderLimit(agents)).toBe(true);
   });
 
-  it("does not carry a tests-are-never-required-first line", () => {
+  it("does not carry the line Tests are never required first", () => {
     expect(agents).not.toContain("Tests are never required first");
   });
 
-  it("does not carry a lowercase tests-are-never-required-first line", () => {
+  it("does not carry the lowercase line tests are never required first", () => {
     expect(agents).not.toContain("tests are never required first");
   });
 
-  it("does not carry the canonical source line", () => {
+  it("does not carry the line Canonical source: knowttl/bstack", () => {
     expect(agents).not.toContain("Canonical source: knowttl/bstack");
+  });
+
+  it("points to the canonical test-quality rules in the verification skill", () => {
+    expect(agents).toContain("Read the canonical test-quality rules in the verification skill.");
+  });
+
+  it("points to docs/testing.md for test quality", () => {
+    expect(agents).toContain("**Test quality.** See docs/testing.md.");
+  });
+
+  it("points to the bstack Non-negotiables in /bstack-mode", () => {
+    expect(agents).toContain("Follow the bstack Non-negotiables in /bstack-mode.");
   });
 
   it("does not paste bstack text", () => {
