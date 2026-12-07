@@ -29,12 +29,12 @@ export function pastedNonNegotiables(text: string): number {
   return nonNegotiableTitles.filter((title) => text.includes(title)).length;
 }
 
-export function pastedTestQualitySentences(text: string): number {
+export function distinctTestQualitySentences(text: string): number {
   return testQualitySentences.filter((sentence) => text.includes(sentence)).length;
 }
 
 export function pastedBstackText(text: string): boolean {
-  return pastedNonNegotiables(text) >= 2 || pastedTestQualitySentences(text) >= 2 || text.includes(testQualityMarker);
+  return pastedNonNegotiables(text) >= 2 || distinctTestQualitySentences(text) >= 2 || text.includes(testQualityMarker);
 }
 
 export function withinBudget(raw: Buffer): boolean {

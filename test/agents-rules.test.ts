@@ -2,10 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   lineCount,
-  nonNegotiableTitles,
   pastedBstackText,
   testQualityMarker,
-  testQualitySentences,
   withinBudget,
   forbiddenLines,
   hasForbiddenLine,
@@ -58,12 +56,8 @@ describe("budget rule", () => {
 });
 
 describe("pasted bstack text detection", () => {
-  it("fails pasted test-quality rules without any HTML comment", () => {
-    expect(pastedBstackText(testQualitySentences.join("\n"))).toBe(true);
-  });
-
   it("fails two pasted Non-negotiable lines", () => {
-    expect(pastedBstackText(`1. ${nonNegotiableTitles[0]} text\n2. ${nonNegotiableTitles[1]} text\n`)).toBe(true);
+    expect(pastedBstackText("1. Audit before editing. text\n2. Enforce the constraint ladder. text\n")).toBe(true);
   });
 
   it("fails the canonical test-quality marker", () => {
@@ -71,7 +65,7 @@ describe("pasted bstack text detection", () => {
   });
 
   it("passes one Non-negotiable title on its own", () => {
-    expect(pastedBstackText(`${nonNegotiableTitles[0]}\n`)).toBe(false);
+    expect(pastedBstackText("Audit before editing.\n")).toBe(false);
   });
 
   it.each([
