@@ -26,7 +26,7 @@ export function lineCount(text: string): number {
 }
 
 export function pastedNonNegotiables(text: string): number {
-  return text.split("\n").filter((line) => nonNegotiableTitles.some((title) => line.includes(title))).length;
+  return nonNegotiableTitles.filter((title) => text.includes(title)).length;
 }
 
 export function pastedTestQualitySentences(text: string): number {
