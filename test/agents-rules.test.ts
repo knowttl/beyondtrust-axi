@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lineCount } from "./support/line-count.ts";
 
 const agents = readFileSync(new URL("../AGENTS.md", import.meta.url), "utf8");
 
 describe("AGENTS.md", () => {
   it("stays under 25 lines", () => {
-    expect(agents.split("\n").length).toBeLessThan(25);
+    expect(lineCount(agents)).toBeLessThan(25);
   });
 
   it("stays under 4096 bytes", () => {
