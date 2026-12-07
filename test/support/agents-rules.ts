@@ -38,5 +38,23 @@ export function pastedBstackText(text: string): boolean {
 }
 
 export function withinBudget(raw: Buffer): boolean {
-  return raw.length < maxBytes && lineCount(raw.toString("utf8")) < maxLines;
+  return bytesUnderLimit(raw) && linesUnderLimit(raw.toString("utf8"));
+}
+
+export const forbiddenLines = [
+  "Tests are never required first",
+  "tests are never required first",
+  "Canonical source: knowttl/bstack",
+];
+
+export function hasForbiddenLine(text: string): boolean {
+  return forbiddenLines.some((line) => text.includes(line));
+}
+
+export function bytesUnderLimit(raw: Buffer): boolean {
+  return raw.length < maxBytes;
+}
+
+export function linesUnderLimit(text: string): boolean {
+  return lineCount(text) < maxLines;
 }
