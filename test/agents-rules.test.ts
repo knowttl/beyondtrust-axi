@@ -7,6 +7,10 @@ import {
   testQualityMarker,
   testQualitySentences,
   withinBudget,
+  forbiddenLines,
+  hasForbiddenLine,
+  bytesUnderLimit,
+  linesUnderLimit,
 } from "./support/agents-rules.ts";
 
 const raw = readFileSync(new URL("../AGENTS.md", import.meta.url));
@@ -79,17 +83,57 @@ describe("pasted bstack text detection", () => {
   });
 });
 
+describe("forbidden line comparator", () => {
+  it("flags the lowercase spelling of the tests-never-required-first line", () => {
+    expect(hasForbiddenLine("tests are never required first\n")).toBe(true);
+  });
+
+  it("flags the capitalized spelling of the tests-never-required-first line", () => {
+    expect(hasForbiddenLine("Tests are never required first\n")).toBe(true);
+  });
+
+  it("passes text without a forbidden line", () => {
+    expect(hasForbiddenLine("Run the checks before review.\n")).toBe(false);
+  });
+
+  it.each(forbiddenLines)("flags the forbidden line %s", (line) => {
+    expect(hasForbiddenLine(`${line}\n`)).toBe(true);
+  });
+});
+
+describe("live budget comparators", () => {
+  it("rejects exactly 4096 bytes in the byte comparator", () => {
+    expect(bytesUnderLimit(Buffer.alloc(4096))).toBe(false);
+  });
+
+  it("accepts exactly 4095 bytes in the byte comparator", () => {
+    expect(bytesUnderLimit(Buffer.alloc(4095))).toBe(true);
+  });
+
+  it("rejects exactly 25 lines in the line comparator", () => {
+    expect(linesUnderLimit("x\n".repeat(25))).toBe(false);
+  });
+
+  it("accepts exactly 24 lines in the line comparator", () => {
+    expect(linesUnderLimit("x\n".repeat(24))).toBe(true);
+  });
+});
+
 describe("AGENTS.md", () => {
   it("stays under 4096 bytes", () => {
-    expect(raw.length).toBeLessThan(4096);
+    expect(bytesUnderLimit(raw)).toBe(true);
   });
 
   it("stays under 25 lines", () => {
-    expect(lineCount(agents)).toBeLessThan(25);
+    expect(linesUnderLimit(agents)).toBe(true);
   });
 
   it("does not carry a tests-are-never-required-first line", () => {
     expect(agents).not.toContain("Tests are never required first");
+  });
+
+  it("does not carry a lowercase tests-are-never-required-first line", () => {
+    expect(agents).not.toContain("tests are never required first");
   });
 
   it("does not carry the canonical source line", () => {
