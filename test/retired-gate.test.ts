@@ -6,11 +6,13 @@ import { expect, test } from "vitest";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const retiredGate = /(?<![.\w/-])no-mistakes(?![\w-])/i;
 
+const isScannedDoc = (name: string): boolean => name.endsWith(".md") && !/^CHANGELOG/i.test(name);
+
 function markdownUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return relative(root, path).split(sep).join("/") === "docs/design" ? [] : markdownUnder(path);
-    return entry.name.endsWith(".md") && !/^CHANGELOG/i.test(entry.name) ? [path] : [];
+    return isScannedDoc(entry.name) ? [path] : [];
   });
 }
 
@@ -20,4 +22,12 @@ test("retired gate is not described in instruction files or docs", () => {
   const offenders = files.flatMap((file) => readFileSync(file, "utf8").split("\n").flatMap((line, index) => retiredGate.test(line) ? [`${relative(root, file)}:${index + 1}`] : []));
   if (existsSync(join(root, ".no-mistakes.yaml"))) offenders.push(".no-mistakes.yaml");
   expect(offenders, `retired gate still referenced at: ${offenders.join(", ")}`).toEqual([]);
+});
+
+test("retired gate scan covers every markdown extension and changelog-like guide names", () => {
+  expect(["guide.MD", "notes.markdown", "changelog-policy.md", "CHANGELOG.md", "CHANGELOG"].filter(isScannedDoc)).toEqual([
+    "guide.MD",
+    "notes.markdown",
+    "changelog-policy.md",
+  ]);
 });
