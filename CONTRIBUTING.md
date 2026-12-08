@@ -7,7 +7,7 @@ Read [AGENTS.md](AGENTS.md) and [the design](docs/design.md) for boundaries.
 ## Checks
 
 ```sh
-corepack pnpm install --frozen-lockfile --ignore-scripts
+corepack pnpm run setup
 corepack pnpm run build
 corepack pnpm run lint
 corepack pnpm test

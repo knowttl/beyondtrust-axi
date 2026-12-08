@@ -36,7 +36,7 @@ npx -y @knowttl/beyondtrust-axi config path
 To run from a checkout:
 
 ```sh
-corepack pnpm install --frozen-lockfile --ignore-scripts
+corepack pnpm run setup
 corepack pnpm run build
 node bin/beyondtrust-axi.js
 node bin/beyondtrust-axi.js config path
