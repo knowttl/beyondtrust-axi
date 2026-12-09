@@ -7,7 +7,7 @@ Read [AGENTS.md](AGENTS.md) and [the design](docs/design.md) for boundaries.
 ## Checks
 
 ```sh
-corepack pnpm install --frozen-lockfile --ignore-scripts
+corepack pnpm run setup
 corepack pnpm run build
 corepack pnpm run lint
 corepack pnpm test
@@ -30,6 +30,6 @@ Keep process notes out of git and never hand-edit generated docs or changelogs.
 ## Delivery and releases
 
 Use conventional commits and describe the problem, consequence, fix, scope and checks in the PR.
-The repository has no hosted pull-request test CI; no-mistakes declares no_ci: true.
+The maintainer's merge gate runs test:selective and an independent pull-request review before merge.
 Release-please is the only workflow, and publication requires the owner's npm reservation and trusted publisher setup.
 Publication builds and verifies a tarball, then uses npm OIDC with provenance and no publishing token.
