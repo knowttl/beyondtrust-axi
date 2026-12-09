@@ -31,3 +31,13 @@ test("retired gate scan covers every markdown extension and changelog-like guide
     "changelog-policy.md",
   ]);
 });
+
+test("retired gate matcher flags the name after a dot and ignores path and word contexts", () => {
+  expect([
+    "see .no-mistakes.yaml",
+    "run no-mistakes",
+    "docs/no-mistakes",
+    "pre-no-mistakes",
+    "no-mistakes-tuning",
+  ].filter((line) => retiredGate.test(line))).toEqual(["see .no-mistakes.yaml", "run no-mistakes"]);
+});
