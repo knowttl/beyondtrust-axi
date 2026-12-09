@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const retiredGate = /(?<![.\w/-])no-mistakes(?![\w-])/i;
+const retiredGate = /(?<![\w/-])no-mistakes(?![\w-])/i;
 
 const isScannedDoc = (name: string): boolean => /\.(md|markdown)$/i.test(name) && !/^CHANGELOG(\.[^.]+)?$/i.test(name);
 
