@@ -22,7 +22,7 @@ See the README Troubleshooting section for API_RESPONSE_INVALID diagnostics.
 
 ## computer delete
 
-Preview computer delete; DELETE /v3/Computers; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation computer.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries..
+Preview computer delete; DELETE /v3/Computers; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation computer.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -66,7 +66,7 @@ beyondtrust-axi computer delete --help
 
 ## computer deactivate
 
-Preview computer deactivate; POST /v3/Computers/Deactivate; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation computer.deactivate. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Archives and deletes computers..
+Preview computer deactivate; POST /v3/Computers/Deactivate; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation computer.deactivate. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Archives and deletes computers.
 
 | Flag | Meaning |
 |---|---|
@@ -110,7 +110,7 @@ beyondtrust-axi computer deactivate --help
 
 ## group delete
 
-Preview group delete; DELETE /v3/Groups/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation group.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries..
+Preview group delete; DELETE /v3/Groups/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation group.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -130,7 +130,7 @@ beyondtrust-axi group delete --help
 
 ## domain delete
 
-Preview domain delete; DELETE /v3/AcceptedDomains/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation domain.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries..
+Preview domain delete; DELETE /v3/AcceptedDomains/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation domain.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -150,7 +150,7 @@ beyondtrust-axi domain delete --help
 
 ## policy delete
 
-Preview policy delete; DELETE /v3/Policies/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries..
+Preview policy delete; DELETE /v3/Policies/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -171,7 +171,7 @@ beyondtrust-axi policy delete --help
 
 ## policy discard-draft
 
-Preview policy discard-draft; PATCH /v3/Policies/{id}/DiscardDraft; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.discard-draft. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Irreversibly discards draft changes..
+Preview policy discard-draft; PATCH /v3/Policies/{id}/DiscardDraft; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.discard-draft. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Irreversibly discards draft changes.
 
 | Flag | Meaning |
 |---|---|
@@ -191,7 +191,7 @@ beyondtrust-axi policy discard-draft --help
 
 ## policy app remove
 
-Preview policy app remove; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.app.remove. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Removes applications only; never mixed with additions..
+Preview policy app remove; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.app.remove. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Removes applications only; never mixed with additions.
 
 | Flag | Meaning |
 |---|---|
@@ -213,7 +213,7 @@ beyondtrust-axi policy app remove --help
 
 ## admin-request create
 
-Preview admin-request create; POST /v3/AdminAccessRequest; requires file-profile permission for admin-request.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. A pre-approved request grants admin rights..
+Preview admin-request create; POST /v3/AdminAccessRequest; requires file-profile permission for admin-request.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. A pre-approved request grants admin rights.
 
 | Flag | Meaning |
 |---|---|
@@ -236,7 +236,7 @@ beyondtrust-axi admin-request create --help
 
 ## admin-request decide
 
-Preview admin-request decide; POST /v3/AdminAccessRequest/approval; requires file-profile permission for admin-request.decide; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview admin-request decide; POST /v3/AdminAccessRequest/approval; requires file-profile permission for admin-request.decide; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -259,7 +259,7 @@ beyondtrust-axi admin-request decide --help
 
 ## auth-request notify
 
-Preview auth-request notify; POST /v3/AuthorizationRequest/notification; requires file-profile permission for auth-request.notify; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview auth-request notify; POST /v3/AuthorizationRequest/notification; requires file-profile permission for auth-request.notify; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -279,7 +279,7 @@ beyondtrust-axi auth-request notify --help
 
 ## app-switcher connect
 
-Preview app-switcher connect; POST /v3/AppSwitcher/connector; requires file-profile permission for app-switcher.connect; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. No connector read endpoint exists in the export; checks API access and previews the registration request..
+Preview app-switcher connect; POST /v3/AppSwitcher/connector; requires file-profile permission for app-switcher.connect; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. No connector read endpoint exists in the export; checks API access and previews the registration request.
 
 | Flag | Meaning |
 |---|---|
@@ -299,7 +299,7 @@ beyondtrust-axi app-switcher connect --help
 
 ## user create
 
-Preview user create; POST /v3/Users; requires file-profile permission for user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview user create; POST /v3/Users; requires file-profile permission for user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -319,7 +319,7 @@ beyondtrust-axi user create --help
 
 ## user update
 
-Preview user update; PUT /v3/Users/{id}; requires file-profile permission for user.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview user update; PUT /v3/Users/{id}; requires file-profile permission for user.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -339,7 +339,7 @@ beyondtrust-axi user update --help
 
 ## user preferences set
 
-Preview user preferences set; PUT /v3/Users/{id}/ModifyUserPreferences; requires file-profile permission for user.preferences; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview user preferences set; PUT /v3/Users/{id}/ModifyUserPreferences; requires file-profile permission for user.preferences; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -359,7 +359,7 @@ beyondtrust-axi user preferences set --help
 
 ## user assign-roles
 
-Preview user assign-roles; POST /v3/Users/{id}/AssignRoles; requires file-profile permission for user.assign-roles; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview user assign-roles; POST /v3/Users/{id}/AssignRoles; requires file-profile permission for user.assign-roles; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -379,7 +379,7 @@ beyondtrust-axi user assign-roles --help
 
 ## user disable
 
-Preview user disable; PATCH /v3/Users/{id}/Disable; requires file-profile permission for user.disable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview user disable; PATCH /v3/Users/{id}/Disable; requires file-profile permission for user.disable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -398,7 +398,7 @@ beyondtrust-axi user disable --help
 
 ## user enable
 
-Preview user enable; PATCH /v3/Users/{id}/Enable; requires file-profile permission for user.enable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview user enable; PATCH /v3/Users/{id}/Enable; requires file-profile permission for user.enable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -417,7 +417,7 @@ beyondtrust-axi user enable --help
 
 ## user resend-invite
 
-Preview user resend-invite; PATCH /v3/Users/{id}/ResendInvite; requires file-profile permission for user.resend-invite; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Sends an invitation email..
+Preview user resend-invite; PATCH /v3/Users/{id}/ResendInvite; requires file-profile permission for user.resend-invite; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Sends an invitation email.
 
 | Flag | Meaning |
 |---|---|
@@ -436,7 +436,7 @@ beyondtrust-axi user resend-invite --help
 
 ## domain create
 
-Preview domain create; POST /v3/AcceptedDomains; requires file-profile permission for domain.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview domain create; POST /v3/AcceptedDomains; requires file-profile permission for domain.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -455,7 +455,7 @@ beyondtrust-axi domain create --help
 
 ## domain update
 
-Preview domain update; PUT /v3/AcceptedDomains/{id}; requires file-profile permission for domain.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. .
+Preview domain update; PUT /v3/AcceptedDomains/{id}; requires file-profile permission for domain.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -474,7 +474,7 @@ beyondtrust-axi domain update --help
 
 ## scim user create
 
-Preview scim user create; POST /scim/v3/users; requires file-profile permission for scim.user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Inactive creation is identified in the preview when active is false..
+Preview scim user create; POST /scim/v3/users; requires file-profile permission for scim.user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Inactive creation is identified in the preview when active is false.
 
 | Flag | Meaning |
 |---|---|
@@ -494,7 +494,7 @@ beyondtrust-axi scim user create --help
 
 ## scim user replace
 
-Preview scim user replace; PUT /scim/v3/users/{userID}; requires file-profile permission for scim.user.replace; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview..
+Preview scim user replace; PUT /scim/v3/users/{userID}; requires file-profile permission for scim.user.replace; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview.
 
 | Flag | Meaning |
 |---|---|
@@ -514,7 +514,7 @@ beyondtrust-axi scim user replace --help
 
 ## scim user patch
 
-Preview scim user patch; PATCH /scim/v3/users/{userID}; requires file-profile permission for scim.user.patch; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview..
+Preview scim user patch; PATCH /scim/v3/users/{userID}; requires file-profile permission for scim.user.patch; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview.
 
 | Flag | Meaning |
 |---|---|
@@ -534,7 +534,7 @@ beyondtrust-axi scim user patch --help
 
 ## policy create
 
-Preview policy create; POST /v3/Policies; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON..
+Preview policy create; POST /v3/Policies; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -556,7 +556,7 @@ beyondtrust-axi policy create --name example --file <policy-file>
 
 ## policy update
 
-Preview policy update; PUT /v3/Policies/{id}; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON..
+Preview policy update; PUT /v3/Policies/{id}; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -577,7 +577,7 @@ beyondtrust-axi policy update <policy-uuid> --name example
 
 ## policy upload
 
-Preview policy upload; POST /v3/Policies/{id}/Upload; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON..
+Preview policy upload; POST /v3/Policies/{id}/Upload; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -598,7 +598,7 @@ beyondtrust-axi policy upload <policy-uuid> --file <policy-file>
 
 ## policy auto-assign
 
-Preview policy auto-assign; POST /v3/Groups/AutoAssignPolicyRevision; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON..
+Preview policy auto-assign; POST /v3/Groups/AutoAssignPolicyRevision; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -618,7 +618,7 @@ beyondtrust-axi policy auto-assign <policy-uuid> --revision <uuid>
 
 ## policy app add
 
-Preview policy app add; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON..
+Preview policy app add; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -990,7 +990,7 @@ beyondtrust-axi api-definition download --help
 
 ## group create
 
-Preview group create; POST /v3/Groups; requires file-profile permission for group.create; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group create; POST /v3/Groups; requires file-profile permission for group.create; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1012,7 +1012,7 @@ beyondtrust-axi group create --name example
 
 ## group update
 
-Preview group update; PUT /v3/Groups; requires file-profile permission for group.update; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group update; PUT /v3/Groups; requires file-profile permission for group.update; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1033,7 +1033,7 @@ beyondtrust-axi group update <group-uuid> --name example
 
 ## group set-default
 
-Preview group set-default; PATCH /v3/Groups/{id}/MarkAsDefault; requires file-profile permission for group.set-default; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group set-default; PATCH /v3/Groups/{id}/MarkAsDefault; requires file-profile permission for group.set-default; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1052,7 +1052,7 @@ beyondtrust-axi group set-default <group-uuid>
 
 ## group assign-policy
 
-Preview group assign-policy; POST /v3/Groups/{id}/AssignPolicyRevision or POST /v3/Groups/AssignPolicyToMultipleGroups; requires file-profile permission for group.assign-policy; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group assign-policy; POST /v3/Groups/{id}/AssignPolicyRevision or POST /v3/Groups/AssignPolicyToMultipleGroups; requires file-profile permission for group.assign-policy; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1072,7 +1072,7 @@ beyondtrust-axi group assign-policy <group-uuid> --revision <uuid>
 
 ## group clear-policy
 
-Preview group clear-policy; PATCH /v3/Groups/{id}/ClearPolicy or POST /v3/Groups/bulkclearpolicy; requires file-profile permission for group.clear-policy; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group clear-policy; PATCH /v3/Groups/{id}/ClearPolicy or POST /v3/Groups/bulkclearpolicy; requires file-profile permission for group.clear-policy; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1091,7 +1091,7 @@ beyondtrust-axi group clear-policy <group-uuid>
 
 ## group add-computers
 
-Preview group add-computers; POST /v3/Groups/{id}/AssignComputers; requires file-profile permission for group.add-computers; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group add-computers; POST /v3/Groups/{id}/AssignComputers; requires file-profile permission for group.add-computers; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1134,7 +1134,7 @@ beyondtrust-axi group add-computers <group-uuid> <computer-uuid>
 
 ## group import-computers
 
-Preview group import-computers; POST /v3/Groups/{id}/AssignComputersByCsv; requires file-profile permission for group.import-computers; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group import-computers; POST /v3/Groups/{id}/AssignComputersByCsv; requires file-profile permission for group.import-computers; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1154,7 +1154,7 @@ beyondtrust-axi group import-computers <group-uuid> --file <csv>
 
 ## group remove-computers
 
-Preview group remove-computers; POST /v3/Groups/UnassignComputers; requires file-profile permission for group.remove-computers; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation..
+Preview group remove-computers; POST /v3/Groups/UnassignComputers; requires file-profile permission for group.remove-computers; re-reads targets and sends once without retries. Group IDs and explicit computer selections are limited to 20. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import { localFixture } from "./support/local-cli.js";
 
@@ -26,6 +27,14 @@ test("config path and command help do not require a readable configuration", asy
   f.env.BEYONDTRUST_AXI_CONFIG = "/missing/config.json";
   expect((await f.run(["config", "path", "--fields", "config"])).data).toEqual({ config: "/missing/config.json" });
   expect((await f.run(["auth", "status", "--help"])).data).toMatchObject({ command: "auth status" });
+});
+
+test("command descriptions are trimmed and generated references end each with one period", async () => {
+  const commands = (await fixture().run(["--help"])).data.commands as { command: string; description: string }[];
+  expect(commands.filter(({ description }) => description !== description.trim()).map(({ command }) => command)).toEqual([]);
+  for (const path of ["docs/commands.md", "skills/beyondtrust-axi/SKILL.md"]) {
+    expect(readFileSync(new URL(`../${path}`, import.meta.url), "utf8").split("\n").filter((line) => /(?:\.|\s)\.$/.test(line))).toEqual([]);
+  }
 });
 
 test("unknown flags are named without echoing attached credential values", async () => {
