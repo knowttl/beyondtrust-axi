@@ -203,7 +203,8 @@ Authorise accepts the same filter flags as computer list instead of IDs, for exa
 Filter previews count matching computers and show the first 20 hosts, with no maximum count.
 Confirmation binds the count, filter fields and destination group; the server re-applies filters when executing, so membership can change after the count.
 Unfiltered all-computer selections are refused; reject, archive and unarchive accept only IDs, and logs/details request require exactly one ID.
-Explicit selections accept at most 20 distinct UUIDs; write preparation allows up to 26 total requests to accommodate 20 target re-reads, an optional group re-read, authentication and bounded read recovery, within the same 60 seconds and 8 MiB.
+Explicit selections accept any number of distinct UUIDs, because the PM Cloud API sets no maximum on its `computerIds`, `groupIds` or application delete arrays in `inventory/swagger.json`.
+Write preparation allows six requests plus one per explicit target, and at least 26, for target re-reads, an optional group re-read, authentication and bounded read recovery, within the same 60 seconds and 8 MiB.
 Group writes require the exact group operation in the file profile and use the same preview, confirmation and durable intent gates.
 Group update previews the diff and preserves fields not supplied.
 Clear-policy names any assigned policy that endpoints lose and also accepts groups with no assigned policy.
@@ -245,7 +246,7 @@ Deletes additionally require writes.allowDeletes and exact --confirm-delete.
 See the [command overview](#what-it-covers) for delete commands.
 Preview returns confirmation and deleteConfirmation; execution requires both --confirm and --confirm-delete exactly as returned after re-reading current targets.
 Policy delete previews assigned groups; --force additionally requires the policy.delete.force operation.
-Policy app remove accepts a policy UUID, --os windows|macos, --app-group and 1-20 application UUIDs, verifies group membership and sends only the documented delete array.
+Policy app remove accepts a policy UUID, --os windows|macos, --app-group and one or more application UUIDs, verifies group membership and sends only the documented delete array.
 Computer delete and deactivate support explicit UUIDs or computer-list filters with a count-bearing confirmation and no maximum filter count.
 Deactivate archives and deletes computers; discard-draft irreversibly loses policy draft changes.
 The owner commissions the complete build through artium-axi afterwards.

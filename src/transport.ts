@@ -55,7 +55,7 @@ const failures: Record<number, [string, string]> = {
 };
 
 // One client belongs to one CLI invocation; authentication and all reads share these budgets.
-export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writePreparation = false) {
+export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writeTargets?: number) {
   const origin = profileOrigin(profile.host);
   const now = options.now ?? Date.now;
   const started = now();
@@ -88,7 +88,8 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
   }
   async function exchange(path: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", headers: Record<string, string>, body?: string | Buffer, consume?: (body: AsyncIterable<Uint8Array>) => Promise<void>) {
     budget();
-    if (requests >= (options.startup ? 5 : writePreparation ? 26 : 10)) throw new AxiError("Read request limit reached", "LIMIT_EXCEEDED", ["Use a smaller selection"]);
+    // Write preparation re-reads each explicit target, so its budget grows with the selection.
+    if (requests >= (options.startup ? 5 : writeTargets !== undefined ? Math.max(26, 6 + writeTargets) : 10)) throw new AxiError("Read request limit reached", "LIMIT_EXCEEDED", ["Use a smaller selection"]);
     requests++;
     try {
       const response = await send(new URL(path, origin), { method, headers, body, signal: deadline });
@@ -204,7 +205,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         if (consume) return redactor.text(response.headers.get("content-type") ?? "application/octet-stream");
         diagnostics?.record(response.status, response.headers, response.data);
         if (response.data === undefined) throw new AxiError("Invalid JSON response", "API_RESPONSE_INVALID", ["Check API compatibility"]);
-        return writePreparation ? response.data : redactor.value(response.data);
+        return writeTargets !== undefined ? response.data : redactor.value(response.data);
       }
     }
   return {

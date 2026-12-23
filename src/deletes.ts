@@ -27,7 +27,7 @@ export function prepareDelete(command: string, args: string[], flags: Map<string
   const id = ids[0]!;
   const appIds = ids.slice(1);
   const selection = computer ? prepareComputerSelection(ids, flags) : undefined;
-  if (!computer && (ids.length < 1 || ids.length > (apps ? 21 : 1) || ids.some((value) => !uuid.safeParse(value).success) || (apps && (!appIds.length || new Set(appIds).size !== appIds.length)))) invalid("Provide a target UUID and, for app removal, 1 to 20 distinct application UUIDs");
+  if (!computer && (ids.length < 1 || (!apps && ids.length > 1) || ids.some((value) => !uuid.safeParse(value).success) || (apps && (!appIds.length || new Set(appIds).size !== appIds.length)))) invalid("Provide a target UUID and, for app removal, distinct application UUIDs");
   const os = flags.get("--os");
   const appGroup = flags.get("--app-group")?.toLowerCase();
   if (apps && ((os !== "windows" && os !== "macos") || !uuid.safeParse(appGroup).success)) invalid("Provide --os windows|macos and --app-group <uuid>");
