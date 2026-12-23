@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parse as parseToml } from "smol-toml";
 import { decode } from "@toon-format/toon";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
@@ -19,7 +18,7 @@ beforeAll(() => {
   const [metadata] = JSON.parse(packed.stdout) as { filename: string; version: string }[];
   version = metadata!.version;
   const tarballs = [join(directory, metadata!.filename)];
-  for (const dependency of ["axi-sdk-js", "@toon-format/toon", "zod", "smol-toml"]) {
+  for (const dependency of ["axi-sdk-js", "@toon-format/toon", "zod"]) {
     // Copy first to break pnpm hardlinks before repacking for offline installation.
     const source = join(directory, "dependencies", dependency);
     cpSync(realpathSync(resolve("node_modules", dependency)), source, { recursive: true });
@@ -31,7 +30,7 @@ beforeAll(() => {
   mkdirSync(prefix);
   // Bind nested dependency requests to the pinned local tarballs without registry metadata.
   writeFileSync(join(prefix, "package.json"), JSON.stringify({ private: true, overrides: {
-    "@toon-format/toon": "$@toon-format/toon", "axi-sdk-js": "$axi-sdk-js", "zod": "$zod", "smol-toml": "$smol-toml",
+    "@toon-format/toon": "$@toon-format/toon", "axi-sdk-js": "$axi-sdk-js", "zod": "$zod",
   } }));
   const installed = spawnSync("npm", ["install", "--prefer-offline", "--ignore-scripts", "--no-audit", "--no-fund", "--prefix", prefix, ...tarballs], { encoding: "utf8", timeout: 15_000 });
   expect(installed.status, installed.stderr).toBe(0);
@@ -170,10 +169,9 @@ test("installed setup preserves settings, repeats without changes and repairs mo
   const unrelated = { type: "command", command: "echo beyondtrust-axi-hook.js" };
   const stale = { type: "command", command: "node '/old/install/beyondtrust-axi-hook.js'" };
   const settings = { theme: "preserve", hooks: { Stop: [{ hooks: [unrelated] }], SessionStart: [{ matcher: "startup", hooks: [unrelated, stale] }] } };
-  const claude = join(home, ".claude/settings.json"), codex = join(home, ".codex/hooks.json"), toml = join(home, ".codex/config.toml");
+  const claude = join(home, ".claude/settings.json"), codex = join(home, ".codex/hooks.json");
   writeFileSync(claude, JSON.stringify(settings));
   writeFileSync(codex, JSON.stringify(settings));
-  writeFileSync(toml, '# preserved comment\nmodel = "example"\n[features]\nhooks = false\nother = true\n[profiles.example]\nmodel = "example"\n');
   const args = ["setup", "hooks", "--directory", home];
   const result = cli(args);
   expect(result.status, result.stdout + result.stderr).toBe(0);
@@ -186,13 +184,11 @@ test("installed setup preserves settings, repeats without changes and repairs mo
   const launched = spawnSync(command, { shell: true, encoding: "utf8", timeout: 5000, env: process.env });
   expect(launched.status, launched.stdout + launched.stderr).toBe(0);
   expect(decode(launched.stdout)).toMatchObject({ status: "not configured" });
-  expect(parseToml(readFileSync(toml, "utf8"))).toEqual({ model: "example", features: { hooks: true, other: true }, profiles: { example: { model: "example" } } });
-  expect(readFileSync(toml, "utf8")).toContain("# preserved comment");
-  const before = [claude, codex, toml].map((path) => readFileSync(path, "utf8"));
+  const before = [claude, codex].map((path) => readFileSync(path, "utf8"));
   const repeated = cli(args);
   expect(repeated.status, repeated.stdout).toBe(0);
   expect(decode(repeated.stdout)).toMatchObject({ integrations: [{ status: "unchanged" }, { status: "unchanged" }, { status: "unchanged" }] });
-  expect([claude, codex, toml].map((path) => readFileSync(path, "utf8"))).toEqual(before);
+  expect([claude, codex].map((path) => readFileSync(path, "utf8"))).toEqual(before);
   const plugin = join(home, ".config/opencode/plugins/beyondtrust-axi.js");
   const invoke = `const { BeyondTrustAXI } = await import(${JSON.stringify(pathToFileURL(plugin).href)}); const hooks = await BeyondTrustAXI(); const output = { system: ["existing"] }; await hooks["experimental.chat.system.transform"]({}, output); console.log(JSON.stringify(output));`;
   const opencode = spawnSync(process.execPath, ["--input-type=module", "-e", invoke], { encoding: "utf8", env: process.env });
@@ -202,22 +198,18 @@ test("installed setup preserves settings, repeats without changes and repairs mo
   expect(decode(system[1])).toMatchObject({ status: "not configured" });
 });
 
-test.each([
-  ["existing hooks key", 'developer_instructions = """\n[features]\nhooks = false\n"""\n[features]\nhooks = false\nother = true\n'],
-  ["missing hooks key", 'developer_instructions = """\n[features]\nhooks = false\n"""\n[features]\nother = true\n'],
-  ["missing features table", "developer_instructions = '''\n[features]\nhooks = false\n'''\n"],
-])("installed Codex setup rejects ambiguous TOML edits with %s before writing either file", (_name, source) => {
-  const home = mkdtempSync(join(directory, "ambiguous-codex-"));
-  mkdirSync(join(home, ".codex"));
-  const config = join(home, ".codex/config.toml"), hooks = join(home, ".codex/hooks.json");
-  const originalHooks = JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "echo preserved" }] }] } });
-  writeFileSync(config, source);
-  writeFileSync(hooks, originalHooks);
-  const result = cli(["setup", "hooks", "--agent", "codex", "--directory", home]);
-  expect(result.status, result.stdout + result.stderr).toBe(1);
-  expect(decode(result.stdout)).toMatchObject({ integrations: [{ agent: "codex", status: "failed" }] });
-  expect(readFileSync(config, "utf8")).toBe(source);
-  expect(readFileSync(hooks, "utf8")).toBe(originalHooks);
+test.each([["missing", undefined], ["existing", 'model = "example"\n[features]\nhooks = false\n']])("installed setup never creates or edits Codex config.toml: %s", (_name, contents) => {
+  const home = mkdtempSync(join(directory, "codex-config-"));
+  const config = join(home, ".codex/config.toml");
+  if (contents !== undefined) {
+    mkdirSync(join(home, ".codex"));
+    writeFileSync(config, contents);
+  }
+  const result = cli(["setup", "hooks", "--directory", home]);
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(existsSync(join(home, ".codex/hooks.json"))).toBe(true);
+  if (contents === undefined) expect(existsSync(config)).toBe(false);
+  else expect(readFileSync(config).equals(Buffer.from(contents))).toBe(true);
 });
 
 test.each(["claude", "codex", "opencode"])("installed setup reports real %s failures without replacing unrelated files", (agent) => {

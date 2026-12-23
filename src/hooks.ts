@@ -2,9 +2,7 @@ import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSyn
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
-import { parse } from "smol-toml";
 import { z } from "zod";
 import { AxiError } from "axi-sdk-js";
 
@@ -76,32 +74,7 @@ export function setupHooks(agent = "all", directory?: string): Record<string, un
         });
         const hooks = { ...data.hooks, SessionStart: [...retained, { hooks: [desired] }] };
         const content = JSON.stringify({ ...data, hooks }, null, 2) + "\n";
-        let toml: { path: string; content: string } | undefined;
-        if (target === "codex") {
-          const config = join(base, "config.toml");
-          const source = read(config);
-          const parsed = parse(source);
-          if (parsed.features !== undefined && (!parsed.features || typeof parsed.features !== "object" || Array.isArray(parsed.features))) throw new Error("Invalid features table");
-          const features = parsed.features as Record<string, unknown> | undefined;
-          if (features?.hooks !== true) {
-            const lines = source.split("\n");
-            const start = lines.findIndex((line) => /^\s*\[features\]\s*(?:#.*)?$/.test(line));
-            if (start === -1) {
-              if (features !== undefined) throw new Error("Use a [features] table to enable hooks");
-              toml = { path: config, content: `${source}\n[features]\nhooks = true\n` };
-            } else {
-              let end = start + 1;
-              while (end < lines.length && !/^\s*\[/.test(lines[end]!)) end++;
-              const key = lines.findIndex((line, index) => index > start && index < end && /^\s*hooks\s*=/.test(line));
-              if (features?.hooks !== undefined && key === -1) throw new Error("Use an unquoted hooks key to enable hooks");
-              if (key !== -1) lines[key] = "hooks = true"; else lines.splice(start + 1, 0, "hooks = true");
-              toml = { path: config, content: lines.join("\n") };
-            }
-            if (!isDeepStrictEqual(parse(toml.content), { ...parsed, features: { ...features, hooks: true } })) throw new Error("Cannot enable hooks without changing unrelated configuration");
-          }
-        }
         changed = save(path, content);
-        if (toml) changed = save(toml.path, toml.content) || changed;
       }
       integrations.push({ agent: target, status: changed ? "installed" : "unchanged", mode: "offline" });
     } catch {

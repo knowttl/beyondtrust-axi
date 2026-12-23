@@ -70,13 +70,14 @@ beyondtrust-axi setup hooks
 beyondtrust-axi setup hooks --agent codex
 ```
 
-Setup installs or repairs Claude Code SessionStart settings, Codex SessionStart hooks with the hooks feature enabled, and an OpenCode system-context plugin.
+Setup installs or repairs Claude Code SessionStart settings, Codex SessionStart hooks, and an OpenCode system-context plugin.
 It preserves unrelated settings, reports failures with exit code 1, and reports unchanged integrations on repeat setup.
-Codex setup refuses ambiguous TOML edits before writing either Codex file if it cannot verify that only the `hooks` key in the `[features]` table changes.
+Setup never creates or edits Codex's TOML configuration file.
+Codex 0.124 and later run hooks by default, so set `hooks = true` in its `[features]` table yourself only if you turned hooks off.
 Restart your agent after setup; Codex may require its own hook trust approval.
 The hook always reports offline local readiness, never live API verification, and has a three-second host timeout.
 Setup uses a PATH-verified hook executable when it resolves to this installation, otherwise an absolute Node and script path; repeat setup after relocating the installation.
-Defaults are ~/.claude/settings.json, ~/.codex/hooks.json and the Codex TOML configuration, and ~/.config/opencode/plugins/beyondtrust-axi.js.
+Defaults are ~/.claude/settings.json, ~/.codex/hooks.json, and ~/.config/opencode/plugins/beyondtrust-axi.js.
 CLAUDE_CONFIG_DIR, CODEX_HOME, OPENCODE_CONFIG_DIR and XDG_CONFIG_HOME override the corresponding defaults; `--directory <home>` instead targets agent directories under that explicit home.
 Remove the beyondtrust-axi-hook SessionStart handler or managed OpenCode plugin to uninstall; leave unrelated settings in place.
 The generated [skill](skills/beyondtrust-axi/SKILL.md) provides on-demand discovery and grants no credentials or permissions.
