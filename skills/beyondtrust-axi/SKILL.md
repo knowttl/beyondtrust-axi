@@ -18,9 +18,10 @@ Lists default to 50 rows; --all caps at 1000 rows within shared request, time an
 Resume a non-null cursor with the same profile, command, ID, filters and sort.
 With no setting, file and environment profiles allow reads, downloads and writes, and the API account's own permissions decide what succeeds.
 BEYONDTRUST_AXI_READ_ONLY=true refuses every write.
-writes.allowWrites false, a writes.operations list and writes.allowDeletes false are optional restrictions, and a profile with an operations list still needs writes.allowDeletes true for deletes.
+writes.allowWrites false, a writes.operations list and writes.allowDeletes false are optional restrictions.
+writes.allowDeletes true is needed only with a writes.operations list, and writes.allowDeletes false always refuses deletes.
 Under Artium, absent settings keep writes, deletes and downloads off until Artium passes them.
-Preview first, then repeat with --execute and the exact --confirm; deletes additionally require writes.allowDeletes and exact --confirm-delete.
+Preview first, then repeat with --execute and the exact --confirm; deletes also need the exact --confirm-delete.
 With a writes.operations list, policy delete --force also needs policy.delete.force in it.
 Computer filter selections have no maximum count; previews show the count and first 20 hosts, and execution confirmations bind that count.
 The server re-applies filters at execution, so membership can change after counting.

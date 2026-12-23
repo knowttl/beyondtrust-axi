@@ -154,3 +154,16 @@ test.each([
   const preview = await f.run([...command.split(" "), ...ids, "--file", f.file], {}, fakeCloud(response(token), response(read)));
   expect(preview.data.preview).toMatchObject({ warning });
 });
+
+test("with showSecrets on, a SCIM write result shows the returned password but never the caller's own echoed input", async () => {
+  const f = fixture("scim.user.replace");
+  f.profile.profiles.example.showSecrets = true; f.save();
+  const password = "example-password-private";
+  writeFileSync(f.file, JSON.stringify({ userName: "example", password }), { mode: 0o600 });
+  const args = ["scim", "user", "replace", id, "--file", f.file];
+  const read = () => response({ id, userName: "example" });
+  const preview = await f.run(args, {}, fakeCloud(response(token), read()));
+  const sent = await f.run([...args, "--execute", "--confirm", preview.data.confirmation as string], {}, fakeCloud(response(token), read(), response({ id, password: "example-returned-password", displayName: password })));
+  expect(sent.data).toMatchObject({ status: "sent", result: { id, password: "example-returned-password", displayName: "***redacted***" } });
+  expect(sent.output).not.toContain(password);
+});

@@ -102,7 +102,8 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     requireWritePermission(access, write.operation);
     if (deletes[name]) requireDeletePermission(access);
     if (name === "policy delete" && flags.has("--force")) requireWritePermission(access, "policy.delete.force");
-    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length);
+    secrets = new VendorSecrets(store.redactor, access.showSecrets);
+    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length, secrets);
     result = await coordinateWrite({ operation: write.operation, execute: flags.has("--execute"), confirm: flags.get("--confirm"), confirmDelete: flags.get("--confirm-delete"), statePath: store.statePath(), redactor: store.redactor, prepare: () => write.prepare(client), send: client.write });
   }
   else if (download) {
@@ -149,10 +150,11 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     const summary: Record<string, unknown>[] = [];
     if (selected && !flags.has("--offline")) {
       const client = readClient(selected, store.credentials(selected, true), store.redactor, { ...transport, startup: true });
+      secrets = new VendorSecrets(store.redactor, store.access(selected).showSecrets);
       for (const command of ["computer list", "group list", "policy list"]) {
         try {
           const read = prepareResourceRead(command, new Map([["--limit", "3"]]), resourceReads[command])!;
-          const value = await read.run(client, JSON.stringify([store.configPath(config), selected.name, selected.host, selected.clientId]), store.redactor, transport?.diagnostics);
+          const value = await read.run(client, JSON.stringify([store.configPath(config), selected.name, selected.host, selected.clientId]), store.redactor, transport?.diagnostics, secrets);
           summary.push({ resource: command.split(" ")[0], status: value.cursor ? "partial" : "complete", count: value.count, total: value.total,
             data: (value.data as Record<string, unknown>[]).map((row) => Object.fromEntries(["id", "name", "host"].filter((key) => row[key] !== undefined).map((key) => [key, row[key]]))),
             help: `Run beyondtrust-axi ${command}${selected.source === "env-profile" ? "" : ` --profile ${selected.name} --config '${store.configPath(config).replaceAll("'", "'\\''")}'`} --all` });

@@ -195,7 +195,7 @@ One token re-exchange is permitted on read 401 or within 30 seconds of expiry.
 Resource read 429 retries at most twice, honoring valid Retry-After delays up to 10 seconds and refusing longer or malformed values; a missing header uses one second.
 Token exchanges are not retried.
 Non-success HTTP responses use status and headers for stable error codes.
-HTTP 400 responses and token endpoint 401 responses read JSON error bodies up to a separate 1 MiB per-response cap and two seconds; unreadable, invalid or oversized bodies retain status-based errors.
+HTTP 400 responses, token endpoint 401 responses and 401 or 403 responses to writes read JSON error bodies up to a separate 1 MiB per-response cap and two seconds; unreadable, invalid or oversized bodies retain status-based errors.
 For resource error messages and recovery guidance, see [Troubleshooting](#troubleshooting).
 Other non-success responses are handled from status and headers without waiting for or parsing their bodies.
 beyondtrust-axi acts for the API account it is given, so the account's own roles in the tenant decide what a read or write may do.

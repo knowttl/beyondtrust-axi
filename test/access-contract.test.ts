@@ -142,3 +142,40 @@ test("a write refusal reason never echoes the tool's credential or token", async
   expect(sent?.data).toMatchObject({ error: { message: "The API refused the write with HTTP 403 and nothing was changed: rejected ***redacted*** ***redacted***" } });
   expect(sent?.output).not.toMatch(/synthetic-secret-sentinel|synthetic-access-token/);
 });
+
+const hidden = (result: { data: Record<string, unknown> }) => ((result.data.help as string[] | undefined) ?? []).filter((line) => line.includes("showSecrets"));
+const returned = { id, azureAdClientSecret: "synthetic-returned-secret", authRequestPassword: 987654, reputationIntegrationApiKey: { raw: "synthetic-nested-secret" }, note: "synthetic-returned-secret" };
+
+test("a write result hides vendor secrets of every type by default and says once how to show them", async () => {
+  const f = fixture();
+  const { sent } = await archive(f, response(returned, 200));
+  expect(sent?.data).toMatchObject({ status: "sent", result: { id, azureAdClientSecret: "***redacted***", authRequestPassword: "***redacted***", reputationIntegrationApiKey: "***redacted***", note: "***redacted***" } });
+  expect(sent?.output).not.toMatch(/synthetic-returned-secret|synthetic-nested-secret|987654/);
+  expect(hidden(sent!)).toHaveLength(1);
+});
+
+test("a write result shows vendor secrets when the profile turns showSecrets on", async () => {
+  const f = fixture({ showSecrets: true });
+  const { sent } = await archive(f, response(returned, 200));
+  expect(sent?.data).toMatchObject({ status: "sent", result: returned });
+  expect(hidden(sent!)).toHaveLength(0);
+});
+
+test("base64 and base64url forms of the tool's client secret, token and Basic pair are redacted, also inside longer text", async () => {
+  const f = fixture();
+  const secret = f.env.SYNTHETIC_SECRET!;
+  const clientId = f.profile.profiles.example.clientId as string;
+  const forms = [secret, token.access_token, `${clientId}:${secret}`].flatMap((value) => [0, 1, 2].flatMap((pad) => {
+    const encoded = Buffer.from(`${"x".repeat(pad)}${value}tail`).toString("base64");
+    return [encoded, encoded.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")];
+  }));
+  const { sent } = await archive(f, response({ detail: forms.join(" ") }, 403));
+  expect(sent?.data).toMatchObject({ error: { code: "API_FORBIDDEN" } });
+  const message = (sent?.data.error as { message: string }).message;
+  for (const value of [secret, token.access_token, `${clientId}:${secret}`]) for (const offset of [0, 1, 2]) {
+    const core = Buffer.concat([Buffer.alloc(offset), Buffer.from(value)]).toString("base64").slice(Math.ceil(offset * 8 / 6), Math.floor((offset + value.length) * 8 / 6));
+    expect(message).not.toContain(core);
+    expect(message).not.toContain(core.replaceAll("+", "-").replaceAll("/", "_"));
+  }
+  expect(message).toContain("***redacted***");
+});

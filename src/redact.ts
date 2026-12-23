@@ -1,3 +1,5 @@
+const MIN_ENCODED_SECRET = 8;
+
 export class SecretRedactor {
   private readonly secrets = new Set<string>();
 
@@ -8,6 +10,14 @@ export class SecretRedactor {
     if (secret.isWellFormed()) {
       this.secrets.add(encodeURIComponent(secret));
       this.secrets.add(new URLSearchParams({ secret }).toString().slice("secret=".length));
+    }
+    if (secret.length < MIN_ENCODED_SECRET) return;
+    const bytes = Buffer.from(secret);
+    // Each of the three byte alignments gives a stable core inside longer base64 text.
+    for (const offset of [0, 1, 2]) {
+      const core = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64").slice(Math.ceil(offset * 8 / 6), Math.floor((offset + bytes.length) * 8 / 6));
+      this.secrets.add(core);
+      this.secrets.add(core.replaceAll("+", "-").replaceAll("/", "_"));
     }
   }
 

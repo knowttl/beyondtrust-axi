@@ -168,12 +168,18 @@ export class VendorSecrets {
     }
     if (Array.isArray(value)) return value.map((child) => this.apply(child));
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => {
-      if (!credentialFields.has(key) || typeof child !== "string") return [key, this.apply(child)];
+      if (!credentialFields.has(key)) return [key, this.apply(child)];
+      if (child === null || child === undefined || child === "") return [key, child];
+      this.register(child);
       this.hidden = true;
-      this.redactor.add(child);
       return [key, "***redacted***"];
     }));
     return value;
+  }
+  private register(value: unknown): void {
+    if (typeof value === "string") this.redactor.add(value);
+    else if (Array.isArray(value)) value.forEach((child) => this.register(child));
+    else if (value && typeof value === "object") Object.values(value).forEach((child) => this.register(child));
   }
 }
 const cursorSchema = z.strictObject({ version: z.literal(1), binding: z.string(), page: z.number().int().min(1).max(2147483647), size: z.number().int().min(1).max(200), offset: z.number().int().nonnegative().max(2147483647), since: z.string().optional(), until: z.string().optional() });

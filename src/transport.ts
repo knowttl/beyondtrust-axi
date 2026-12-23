@@ -4,7 +4,7 @@ import { z } from "zod";
 import { profileOrigin, type SelectedProfile } from "./profiles.js";
 import type { SecretRedactor } from "./redact.js";
 import { randomUUID } from "node:crypto";
-import { withoutCredentials } from "./resource-reads.js";
+import { VendorSecrets } from "./resource-reads.js";
 import type { ResponseDiagnostics } from "./response-diagnostics.js";
 
 export type HttpResponse = { status: number; headers: Headers; body: AsyncIterable<Uint8Array> & { destroy?: () => unknown } };
@@ -55,7 +55,7 @@ const failures: Record<number, [string, string]> = {
 };
 
 // One client belongs to one CLI invocation; authentication and all reads share these budgets.
-export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writeTargets?: number) {
+export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writeTargets?: number, secrets = new VendorSecrets(redactor, false)) {
   const origin = profileOrigin(profile.host);
   const now = options.now ?? Date.now;
   const started = now();
@@ -75,6 +75,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
   let token: { value: string; expires: number } | undefined;
   let refreshed = false;
   redactor.add(credentials.clientSecret);
+  redactor.add(`${credentials.clientId}:${credentials.clientSecret}`);
   const form = new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.clientId, client_secret: credentials.clientSecret, scope: "urn:management:api" }).toString();
   redactor.add(form);
 
@@ -256,7 +257,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         diagnostics?.validationFailed(parsed.error.issues);
         throw new AxiError("Invalid write response", "API_RESPONSE_INVALID");
       }
-      return redactor.value(path.startsWith("/scim/") ? withoutCredentials(response.data ?? null, redactor) : response.data ?? null);
+      return redactor.value(secrets.apply(response.data ?? null));
     },
     download: (path: string, consume: (body: AsyncIterable<Uint8Array>) => Promise<void>) => get(path, consume) as Promise<string>,
   };
