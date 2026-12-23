@@ -59,12 +59,12 @@ test.each(cases)("previews and sends $command with the documented $method $path 
   expect(cloud.calls.at(-1)!.options.body === undefined ? undefined : JSON.parse(cloud.calls.at(-1)!.options.body!.toString())).toEqual(c.body);
 });
 
-test.each(["forced", "operation", "disabled", "env"])("denies %s identity writes before authentication", async (gate) => {
+test.each(["forced", "operation", "disabled", "hosted-env"])("denies %s identity writes before authentication", async (gate) => {
   const f = fixture("user.enable");
   if (gate === "forced") f.env.BEYONDTRUST_AXI_READ_ONLY = "true";
   if (gate === "operation") f.profile.profiles.example.writes.operations = ["user.enable.extra"];
   if (gate === "disabled") f.profile.profiles.example.writes.allowWrites = false;
-  if (gate === "env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret" });
+  if (gate === "hosted-env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret", BEYONDTRUST_AXI_WRITE_LOG: "/state/writes.log" });
   f.save();
   const cloud = fakeCloud();
   expect((await f.run(["user", "enable", id], {}, cloud)).data).toMatchObject({ error: { code: "WRITES_DISABLED" }, help: [expect.stringContaining("\"user.enable\"")] });
@@ -153,4 +153,17 @@ test.each([
   writeFileSync(f.file, JSON.stringify(body), { mode: 0o600 });
   const preview = await f.run([...command.split(" "), ...ids, "--file", f.file], {}, fakeCloud(response(token), response(read)));
   expect(preview.data.preview).toMatchObject({ warning });
+});
+
+test("with showSecrets on, a SCIM write result shows the returned password but never the caller's own echoed input", async () => {
+  const f = fixture("scim.user.replace");
+  f.profile.profiles.example.showSecrets = true; f.save();
+  const password = "example-password-private";
+  writeFileSync(f.file, JSON.stringify({ userName: "example", password }), { mode: 0o600 });
+  const args = ["scim", "user", "replace", id, "--file", f.file];
+  const read = () => response({ id, userName: "example" });
+  const preview = await f.run(args, {}, fakeCloud(response(token), read()));
+  const sent = await f.run([...args, "--execute", "--confirm", preview.data.confirmation as string], {}, fakeCloud(response(token), read(), response({ id, password: "example-returned-password", displayName: password })));
+  expect(sent.data).toMatchObject({ status: "sent", result: { id, password: "example-returned-password", displayName: "***redacted***" } });
+  expect(sent.output).not.toContain(password);
 });

@@ -108,9 +108,9 @@ test.each([
   expect(result.output).not.toContain(token.access_token);
 });
 
-test.each([false, "env"])("refuses downloads without file-profile permission: %s", async (allow) => {
+test.each([false, "hosted-env"])("refuses downloads that the profile or hosting turns off: %s", async (allow) => {
   const f = fixture(false);
-  if (allow === "env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "synthetic-client", BEYONDTRUST_AXI_CLIENT_SECRET: "synthetic-secret" });
+  if (allow === "hosted-env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "synthetic-client", BEYONDTRUST_AXI_CLIENT_SECRET: "synthetic-secret", BEYONDTRUST_AXI_WRITE_LOG: join(f.directory, "writes.log") });
   const cloud = fakeCloud();
   const result = await f.run(["api-definition", "download", "--out", f.out], {}, cloud);
   expect(result.data).toMatchObject({ error: { code: "DOWNLOADS_DISABLED" } });

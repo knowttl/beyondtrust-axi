@@ -4,7 +4,7 @@ import { z } from "zod";
 import { profileOrigin, type SelectedProfile } from "./profiles.js";
 import type { SecretRedactor } from "./redact.js";
 import { randomUUID } from "node:crypto";
-import { withoutCredentials } from "./resource-reads.js";
+import { VendorSecrets } from "./resource-reads.js";
 import type { ResponseDiagnostics } from "./response-diagnostics.js";
 
 export type HttpResponse = { status: number; headers: Headers; body: AsyncIterable<Uint8Array> & { destroy?: () => unknown } };
@@ -55,7 +55,7 @@ const failures: Record<number, [string, string]> = {
 };
 
 // One client belongs to one CLI invocation; authentication and all reads share these budgets.
-export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writeTargets?: number) {
+export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writeTargets?: number, secrets = new VendorSecrets(redactor, false)) {
   const origin = profileOrigin(profile.host);
   const now = options.now ?? Date.now;
   const started = now();
@@ -75,6 +75,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
   let token: { value: string; expires: number } | undefined;
   let refreshed = false;
   redactor.add(credentials.clientSecret);
+  redactor.add(`${credentials.clientId}:${credentials.clientSecret}`);
   const form = new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.clientId, client_secret: credentials.clientSecret, scope: "urn:management:api" }).toString();
   redactor.add(form);
 
@@ -96,7 +97,8 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
       if (response.status < 200 || response.status >= 300) {
         // Status and headers own error handling; interpreted errors allow only a bounded body-read delay.
         if (response.status >= 300 && response.status < 400) { response.body.destroy?.(); throw new AxiError("HTTPS redirects are refused", "REDIRECT_REFUSED", ["Check the configured host; hosts are never changed automatically"]); }
-        if (response.status === 400 || (response.status === 401 && path === tokenPath)) {
+        const refusedWrite = method !== "GET" && path !== tokenPath && (response.status === 401 || response.status === 403);
+        if (response.status === 400 || (response.status === 401 && path === tokenPath) || refusedWrite) {
           // Error details can identify rejected credentials or parameters; limit exposure to an untrusted body.
           let timer: NodeJS.Timeout | undefined;
           const read = (async () => {
@@ -147,6 +149,18 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
     if (path === tokenPath && (status === 400 || status === 401) && typeof data === "object" && data !== null && "error" in data && data.error === "invalid_client") throw new AxiError("The token endpoint rejected the client credentials", "AUTH_FAILED", ["Check the profile clientId and clientSecret; the API account secret may have been regenerated"]);
     const [code, message] = failures[status] ?? [status >= 500 ? "API_UNAVAILABLE" : "API_ERROR", "The API request failed"];
     const resourcePath = path !== undefined && path !== tokenPath ? path.replace(/^\/management-api/, "") : undefined;
+    const reasonOf = () => {
+      // ProblemDetails text is untrusted: redact it, then cap it, so only the API's stated reason is surfaced.
+      const problem = typeof data === "object" && data !== null ? data as Record<string, unknown> : {};
+      const reason = [problem.message, problem.detail, problem.title].find((value): value is string => typeof value === "string" && value.trim() !== "");
+      return reason === undefined ? "" : `: ${redactor.text(reason).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300)}`;
+    };
+    if (resourcePath !== undefined && method !== "GET" && (status === 401 || status === 403)) {
+      // The API answered and refused before applying the change, so this is a definite failure, not an unknown outcome.
+      throw new AxiError(`The API refused the write with HTTP ${status} and nothing was changed${reasonOf()}`, code, [status === 401
+        ? "The API account's token or API access was refused. Check the account in the tenant before trying again"
+        : "The API account's role does not permit this change in the tenant. The tool did not block it"]);
+    }
     if (resourcePath !== undefined && status === 401) {
       const api = resourcePath.startsWith("/scim/") ? "SCIM API" : resourcePath.startsWith("/PolicyEditor/") ? "Policy Editor API" : "Management API";
       throw new AxiError(`The API rejected authentication; the API account may lack access to the ${api}`, code, [`Enable ${api} access for the API account in the tenant`]);
@@ -161,12 +175,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         throw new AxiError(redactor.text(`${kind} ${id} was not found`), code, [list ? `Run beyondtrust-axi ${list} to find valid IDs` : "Check the task ID returned by the API"]);
       }
     }
-    if (resourcePath !== undefined && status === 400) {
-      // ProblemDetails text is untrusted: redact it, then cap it, so only the API's stated reason is surfaced.
-      const problem = typeof data === "object" && data !== null ? data as Record<string, unknown> : {};
-      const reason = [problem.message, problem.detail, problem.title].find((value): value is string => typeof value === "string" && value.trim() !== "");
-      throw new AxiError(reason === undefined ? message : `${message}: ${redactor.text(reason).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300)}`, code, ["Check the command options and values"]);
-    }
+    if (resourcePath !== undefined && status === 400) throw new AxiError(`${message}${reasonOf()}`, code, ["Check the command options and values"]);
     // Other ProblemDetails text can echo credentials or tenant data; status owns the stable mapping.
     throw new AxiError(message, code, [status === 403 ? "Check the API account permissions" : "Check the profile and request; run beyondtrust-axi doctor"]);
   }
@@ -248,7 +257,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         diagnostics?.validationFailed(parsed.error.issues);
         throw new AxiError("Invalid write response", "API_RESPONSE_INVALID");
       }
-      return redactor.value(path.startsWith("/scim/") ? withoutCredentials(response.data ?? null, redactor) : response.data ?? null);
+      return redactor.value(secrets.apply(response.data ?? null));
     },
     download: (path: string, consume: (body: AsyncIterable<Uint8Array>) => Promise<void>) => get(path, consume) as Promise<string>,
   };

@@ -221,8 +221,8 @@ test.each([
   expect(result.data.data).toEqual([
     { url: { full: "https://user:***redacted***@example.test/" } },
     {
-      url: { full: "https://user:***redacted***@example.test/", original: "https://user:***redacted***@example.test/" },
-      threat: { indicator: { url: { full: "https://user:***redacted***@example.test/", original: "https://user:***redacted***@example.test/" } } },
+      url: { password: "***redacted***", full: "https://user:***redacted***@example.test/", original: "https://user:***redacted***@example.test/" },
+      threat: { indicator: { url: { password: "***redacted***", full: "https://user:***redacted***@example.test/", original: "https://user:***redacted***@example.test/" } } },
     },
   ]);
 });
@@ -289,7 +289,7 @@ test.each([
   ["show", ["--full"]],
   ["details", []],
   ["details", ["--full"]],
-])("activity audit %s omits integration credentials with flags %j", async (action, flags) => {
+])("activity audit %s hides integration credentials with flags %j", async (action, flags) => {
   const row = {
     id: 1,
     azureADIntegrationDataAuditing: { oldAzureAdClientSecret: "synthetic-old-azure-secret", azureAdClientSecret: "synthetic-azure-secret", azureAdIntegrationEnabled: true },
@@ -303,11 +303,15 @@ test.each([
   const args = action === "show" ? ["--id", "1"] : [];
   const result = await fixture().run(["audit", "activity", action as string, ...args, ...flags as string[]], {}, fakeCloud(response(token), response(action === "show" ? row : page([copies, row]))));
   expect(result.code).toBe(0);
+  const hidden = "***redacted***";
   const redactedRow = {
     id: 1,
-    azureADIntegrationDataAuditing: { azureAdIntegrationEnabled: true },
-    authorizationRequestDataAuditing: { authRequestIntegrationEnabled: true },
-    reputationSettingsDataAuditing: { reputationIntegrationEnabled: true },
+    azureADIntegrationDataAuditing: { oldAzureAdClientSecret: hidden, azureAdClientSecret: hidden, azureAdIntegrationEnabled: true },
+    authorizationRequestDataAuditing: {
+      oldAuthRequestClientSecret: hidden, oldAuthRequestPassword: hidden, oldAuthRequestApiClientSecret: hidden,
+      authRequestClientSecret: hidden, authRequestPassword: hidden, authRequestApiClientSecret: hidden, authRequestIntegrationEnabled: true,
+    },
+    reputationSettingsDataAuditing: { oldReputationIntegrationApiKey: hidden, reputationIntegrationApiKey: hidden, reputationIntegrationEnabled: true },
   };
   expect(result.data.data).toEqual(action === "show" ? redactedRow : [{ id: 2, details: "***redacted*** ***redacted*** true ***redacted*** ***redacted*** ***redacted*** ***redacted*** ***redacted*** ***redacted*** true ***redacted*** ***redacted*** true" }, redactedRow]);
   expect(result.output).not.toContain("synthetic-");
@@ -424,4 +428,15 @@ test.each(["list", "search"])("event %s help lists compact and --full columns", 
   expect(result.data.fields).toEqual(["time", "host", "user", "action", "code", "application", "rule"]);
   expect(result.data.fullFields).toEqual(expect.arrayContaining(["@timestamp", "host", "event"]));
   expect(result.data.fullFields).not.toContain("time");
+});
+
+test("a profile that shows secrets returns URL passwords and audit integration secrets as the API sent them", async () => {
+  const f = fixture();
+  f.profile.profiles.example.showSecrets = true;
+  f.save();
+  const row = { id: 1, reputationSettingsDataAuditing: { reputationIntegrationApiKey: "synthetic-reputation-key", reputationIntegrationEnabled: true }, details: "https://user:synthetic-url-password@example.test/" };
+  const result = await f.run(["audit", "activity", "show", "--id", "1"], {}, fakeCloud(response(token), response(row)));
+  expect(result.code).toBe(0);
+  expect(result.data.data).toEqual(row);
+  expect(result.output).not.toContain("showSecrets");
 });

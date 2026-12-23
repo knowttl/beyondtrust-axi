@@ -110,14 +110,14 @@ test.each(["windows", "macos"])("removes only selected %s applications", async (
   expect(JSON.parse(cloud.calls.at(-1)!.options.body!.toString())).toEqual({ applicationData: { applicationGroups: { edit: [{ id: groupId, applications: { delete: [appId] } }] } } });
 });
 
-test.each(["forced", "operation", "writes", "deletes", "default-deletes", "env"])("denies %s before network access", async (gate) => {
+test.each(["forced", "operation", "writes", "deletes", "default-deletes", "hosted-env"])("denies %s before network access", async (gate) => {
   const f = fixture("group delete");
   if (gate === "forced") f.env.BEYONDTRUST_AXI_READ_ONLY = "true";
   if (gate === "operation") f.profile.profiles.example.writes.operations = ["group.delete.extra"];
   if (gate === "writes") f.profile.profiles.example.writes.allowWrites = false;
   if (gate === "deletes") f.profile.profiles.example.writes.allowDeletes = false;
   if (gate === "default-deletes") delete f.profile.profiles.example.writes.allowDeletes;
-  if (gate === "env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example", BEYONDTRUST_AXI_ALLOW_DELETES: "true" });
+  if (gate === "hosted-env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example", BEYONDTRUST_AXI_WRITE_LOG: join(f.directory, "writes.log") });
   f.save();
   const cloud = fakeCloud();
   expect((await f.run(["group", "delete", id], {}, cloud)).data).toMatchObject({ error: { code: gate === "deletes" || gate === "default-deletes" ? "DELETES_DISABLED" : "WRITES_DISABLED" } });

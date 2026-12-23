@@ -160,12 +160,12 @@ test("accepts exactly 10 MiB and defaults upload auto assignment to false", asyn
   expect(result.data).toMatchObject({ status: "preview", preview: { request: { AutoAssignToGroup: false }, file: { size: bytes.length } } });
 });
 
-test.each(["forced", "operation", "disabled", "env"])("denies %s policy writes before authentication", async (gate) => {
+test.each(["forced", "operation", "disabled", "hosted-env"])("denies %s policy writes before authentication", async (gate) => {
   const f = fixture("update");
   if (gate === "forced") f.env.BEYONDTRUST_AXI_READ_ONLY = "true";
   if (gate === "operation") f.profile.profiles.example.writes.operations = ["policy.update.extra"];
   if (gate === "disabled") f.profile.profiles.example.writes.allowWrites = false;
-  if (gate === "env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret" });
+  if (gate === "hosted-env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret", BEYONDTRUST_AXI_WRITE_LOG: "/state/writes.log" });
   f.save();
   const cloud = fakeCloud();
   expect((await f.run(["policy", "update", id, "--name", "changed"], {}, cloud)).data).toMatchObject({ error: { code: "WRITES_DISABLED" } });

@@ -25,9 +25,9 @@ function schema(platform: NodeJS.Platform) {
     host,
     clientId: nonempty,
     clientSecret: secretRef.default({ env: "BEYONDTRUST_AXI_CLIENT_SECRET" }),
-    downloads: z.strictObject({ allow: z.boolean() }).default({ allow: false }),
-    writes: z.strictObject({ allowWrites: z.boolean(), allowDeletes: z.boolean().default(false), operations: z.array(z.string().regex(/^[a-z][A-Za-z0-9_.-]*(?![\s\S])/)) })
-      .default({ allowWrites: false, allowDeletes: false, operations: [] }),
+    downloads: z.strictObject({ allow: z.boolean() }).optional(),
+    writes: z.strictObject({ allowWrites: z.boolean().optional(), allowDeletes: z.boolean().optional(), operations: z.array(z.string().regex(/^[a-z][A-Za-z0-9_.-]*(?![\s\S])/)).optional() }).optional(),
+    showSecrets: z.boolean().optional(),
   });
   return z.strictObject({ version: z.literal(1), defaultProfile: profileName.optional(), profiles: z.record(profileName, profile) })
     .refine((config) => config.defaultProfile === undefined || Object.hasOwn(config.profiles, config.defaultProfile));
@@ -48,12 +48,15 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     if (selected !== undefined && !selected.trim()) invalid("Config path must not be blank");
     return selected !== undefined ? resolve(selected) : (platform === "win32" ? win32.join : join)(toolDirectory("config", env, platform, home), "config.json");
   }
-  function readOnly(): boolean {
-    const value = env.BEYONDTRUST_AXI_READ_ONLY?.toLowerCase();
+  function envBoolean(name: string, label: string): boolean {
+    const value = env[name]?.toLowerCase();
     if (value === undefined || value === "0" || value === "false") return false;
     if (value === "1" || value === "true") return true;
-    return invalid("Read-only override must be 1, true, 0 or false");
+    return invalid(`${label} must be 1, true, 0 or false`);
   }
+  const readOnly = () => envBoolean("BEYONDTRUST_AXI_READ_ONLY", "Read-only override");
+  // Artium sets the write log for every hosted call; absent settings then keep the earlier closed defaults.
+  const hosted = () => env.BEYONDTRUST_AXI_WRITE_LOG !== undefined;
   function load(explicit?: string, verifyAcl = false) {
     const path = configPath(explicit);
     let raw: unknown;
@@ -86,7 +89,7 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
         host: env.BEYONDTRUST_AXI_HOST, clientId: env.BEYONDTRUST_AXI_CLIENT_ID,
       });
       if (!parsed.success || !env.BEYONDTRUST_AXI_CLIENT_SECRET?.trim()) return invalid("Incomplete or invalid env profile; set HOST, CLIENT_ID and CLIENT_SECRET together");
-      return { ...parsed.data, name: "env", source: "env-profile" };
+      return { ...parsed.data, showSecrets: envBoolean("BEYONDTRUST_AXI_SHOW_SECRETS", "Show-secrets setting"), name: "env", source: "env-profile" };
     }
     const names = Object.keys(config.profiles);
     const name = selected ?? config.defaultProfile ?? (names.length === 1 ? names[0] : undefined);
@@ -106,13 +109,13 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     if (!value?.trim()) throw new AxiError("clientSecret is required", "AUTH_REQUIRED", ["Set the selected clientSecret SecretRef source; run beyondtrust-axi auth status --help"]);
     return { clientId: profile.clientId, clientSecret: value };
   }
-  function status(explicit?: string, flag?: string) {
-    const forced = readOnly();
+  function status(explicit?: string, selector?: string) {
     const loaded = load(explicit, true);
-    const profile = select(loaded.config, flag);
+    const profile = select(loaded.config, selector);
+    const granted = access(profile);
     credentials(profile, true);
     return { profile: profile.name, source: profile.source, host: profile.host, origin: profileOrigin(profile.host),
-      clientSecret: "env" in profile.clientSecret ? "env" : "file", readOnly: forced || !profile.writes.allowWrites || profile.writes.operations.length === 0 };
+      clientSecret: "env" in profile.clientSecret ? "env" : "file", readOnly: !granted.writes, showSecrets: granted.showSecrets };
   }
   function list(explicit?: string) {
     readOnly();
@@ -120,5 +123,23 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     return { profiles: Object.entries(loaded.config.profiles).map(([name, profile]) => ({ name, host: profile.host, default: name === loaded.config.defaultProfile })),
       count: Object.keys(loaded.config.profiles).length, config: loaded.path };
   }
-  return { configPath, statePath: () => toolDirectory("state", env, platform, home), readOnly, load, select, credentials, status, list, redactor };
+  const access = (profile: SelectedProfile) => profileAccess(profile, readOnly(), hosted());
+  return { configPath, statePath: () => toolDirectory("state", env, platform, home), readOnly, access, load, select, credentials, status, list, redactor };
+}
+
+export type Access = { writes: boolean; operations?: readonly string[]; deletes: boolean; downloads: boolean; showSecrets: boolean; forcedReadOnly: boolean; hosted: boolean };
+/**
+ * No setting allows reads, downloads and writes; settings that are present only restrict.
+ * Hosted runs keep the earlier closed defaults for absent settings, because Artium decides access there.
+ * A writes.operations list also keeps its earlier meaning that deletes need writes.allowDeletes: true.
+ */
+export function profileAccess(profile: SelectedProfile, forcedReadOnly: boolean, hosted: boolean): Access {
+  const closed = hosted && profile.source === "env-profile";
+  const writes = profile.writes ?? {};
+  const operations = writes.operations ?? (hosted ? [] : undefined);
+  const allowed = !forcedReadOnly && !closed && (writes.allowWrites ?? !hosted) && (operations === undefined || operations.length > 0);
+  return {
+    writes: allowed, ...(operations ? { operations } : {}), deletes: allowed && (writes.allowDeletes ?? (!hosted && writes.operations === undefined)),
+    downloads: !closed && (profile.downloads?.allow ?? !hosted), showSecrets: profile.showSecrets === true, forcedReadOnly, hosted,
+  };
 }

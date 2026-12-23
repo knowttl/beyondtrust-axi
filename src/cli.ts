@@ -6,7 +6,7 @@ import { catalogue, commandEffect, DESCRIPTION, help, resourceReads } from "./ca
 import { credentialStore, type CredentialContext } from "./profiles.js";
 import { readClient, type TransportOptions } from "./transport.js";
 import { z } from "zod";
-import { aboutResponse, prepareResourceRead } from "./resource-reads.js";
+import { aboutResponse, prepareResourceRead, SECRETS_HIDDEN, VendorSecrets } from "./resource-reads.js";
 import { downloads, prepareDownload } from "./downloads.js";
 import { computerWrites, prepareComputerWrite } from "./computer-writes.js";
 import { groupWrites, prepareGroupWrite } from "./group-writes.js";
@@ -78,7 +78,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
   const download = downloadTemplate ? prepareDownload(downloadTemplate, downloadId, flags.get("--out")) : undefined;
   const resourceRead = prepareResourceRead(name, flags, definition, type, usage);
   const write = prepareDelete(name, writeIds, flags) ?? prepareComputerWrite(name, writeIds, flags) ?? prepareGroupWrite(name, writeIds, flags) ?? preparePolicyWrite(name, writeIds, flags) ?? prepareIdentityWrite(name, writeIds, flags, store.redactor) ?? prepareJitWrite(name, writeIds, flags, store.redactor);
-  const available = name === "setup hooks" ? ["integrations", "help"] : name === "auth status" ? ["profile", "source", "host", "origin", "clientSecret", "readOnly"]
+  const available = name === "setup hooks" ? ["integrations", "help"] : name === "auth status" ? ["profile", "source", "host", "origin", "clientSecret", "readOnly", "showSecrets"]
     : name === "profile list" ? ["profiles", "count", "config"] : name === "config path" ? ["config", "state"]
       : name === "about" ? ["versions"] : name === "task status" ? ["task"] : name === "doctor" ? ["profile", "host", "authentication", "api", "unverified"]
       : download ? ["path", "size", "sha256", "contentType"] : write ? ["status", "operation", "preview", "confirmation", ...(deletes[name] ? ["deleteConfirmation"] : []), "auditId", "result", "help"] : resourceRead?.fields ?? ["bin", "description", "status", "profiles", "count", "summary", "help"];
@@ -90,31 +90,37 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
   if (name === "task status" && !z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i).safeParse(flags.get("--id")).success) usage("task status requires --id <uuid>");
   const config = flags.get("--config");
   let result: Record<string, unknown>;
+  let secrets: VendorSecrets | undefined;
   if (name === "setup hooks") result = setupHooks(flags.get("--agent"), flags.get("--directory"));
   else if (name === "auth status") result = store.status(config, flags.get("--profile"));
   else if (name === "profile list") result = store.list(config);
   else if (name === "config path") result = { config: store.configPath(config), state: store.statePath() };
   else if (write) {
-    const forcedReadOnly = store.readOnly();
+    store.readOnly();
     const profile = store.select(store.load(config, true).config, flags.get("--profile"));
-    requireWritePermission(profile, forcedReadOnly, write.operation);
-    if (deletes[name]) requireDeletePermission(profile);
-    if (name === "policy delete" && flags.has("--force")) requireWritePermission(profile, forcedReadOnly, "policy.delete.force");
-    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length);
+    const access = store.access(profile);
+    requireWritePermission(access, write.operation);
+    if (deletes[name]) requireDeletePermission(access);
+    if (name === "policy delete" && flags.has("--force")) requireWritePermission(access, "policy.delete.force");
+    secrets = new VendorSecrets(store.redactor, access.showSecrets);
+    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length, secrets);
     result = await coordinateWrite({ operation: write.operation, execute: flags.has("--execute"), confirm: flags.get("--confirm"), confirmDelete: flags.get("--confirm-delete"), statePath: store.statePath(), redactor: store.redactor, prepare: () => write.prepare(client), send: client.write });
   }
   else if (download) {
     store.readOnly();
     const profile = store.select(store.load(config, true).config, flags.get("--profile"));
-    if (profile.source === "env-profile" || !profile.downloads.allow) throw new AxiError("Downloads are disabled for this profile", "DOWNLOADS_DISABLED", ["Enable downloads.allow in a named file profile"]);
+    const access = store.access(profile);
+    if (!access.downloads) throw new AxiError("Downloads are disabled for this profile", "DOWNLOADS_DISABLED", [access.hosted
+      ? "Hosted downloads use artium-axi download" : "downloads.allow is false in this profile. Remove it or set it to true"]);
     const client = readClient(profile, store.credentials(profile, true), store.redactor, transport);
     result = await download(client);
   }
   else if (resourceRead) {
     store.readOnly();
     const profile = store.select(store.load(config, true).config, flags.get("--profile"));
+    secrets = new VendorSecrets(store.redactor, store.access(profile).showSecrets);
     const client = readClient(profile, store.credentials(profile, true), store.redactor, transport);
-    result = await resourceRead.run(client, JSON.stringify([store.configPath(config), profile.name, profile.host, profile.clientId]), store.redactor, transport?.diagnostics);
+    result = await resourceRead.run(client, JSON.stringify([store.configPath(config), profile.name, profile.host, profile.clientId]), store.redactor, transport?.diagnostics, secrets);
   }
   else if (["doctor", "about", "task status"].includes(name)) {
     store.readOnly();
@@ -144,10 +150,11 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     const summary: Record<string, unknown>[] = [];
     if (selected && !flags.has("--offline")) {
       const client = readClient(selected, store.credentials(selected, true), store.redactor, { ...transport, startup: true });
+      secrets = new VendorSecrets(store.redactor, store.access(selected).showSecrets);
       for (const command of ["computer list", "group list", "policy list"]) {
         try {
           const read = prepareResourceRead(command, new Map([["--limit", "3"]]), resourceReads[command])!;
-          const value = await read.run(client, JSON.stringify([store.configPath(config), selected.name, selected.host, selected.clientId]), store.redactor, transport?.diagnostics);
+          const value = await read.run(client, JSON.stringify([store.configPath(config), selected.name, selected.host, selected.clientId]), store.redactor, transport?.diagnostics, secrets);
           summary.push({ resource: command.split(" ")[0], status: value.cursor ? "partial" : "complete", count: value.count, total: value.total,
             data: (value.data as Record<string, unknown>[]).map((row) => Object.fromEntries(["id", "name", "host"].filter((key) => row[key] !== undefined).map((key) => [key, row[key]]))),
             help: `Run beyondtrust-axi ${command}${selected.source === "env-profile" ? "" : ` --profile ${selected.name} --config '${store.configPath(config).replaceAll("'", "'\\''")}'`} --all` });
@@ -175,5 +182,6 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
   // Previews omit send-only fields (auditId, result); sent results omit preview-only fields (preview, confirmation, deleteConfirmation).
   const projected = Object.fromEntries(fields.filter((field) => !(write && result[field] === undefined)).map((field) => [field, download || write ? store.redactor.value(result[field]) : preview(store.redactor.value(result[field]))]));
   if (truncated) projected.help = [...((projected.help as string[] | undefined) ?? []), "Repeat the command with --full to see complete strings"];
+  if (secrets?.hidden) projected.help = [...((projected.help as string[] | undefined) ?? []), SECRETS_HIDDEN];
   return projected;
 }

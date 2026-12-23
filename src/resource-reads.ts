@@ -87,8 +87,7 @@ function rowColumns(path: string, list: boolean, events: boolean, full: boolean)
   const response = schema && resolved(schema);
   const row = !list ? response : response?.type === "array" ? response.items : response?.properties?.[events ? "events" : response?.properties?.Resources ? "Resources" : "data"]?.items;
   const properties = row && resolved(row).properties;
-  // Credential properties are removed from responses before projection, so they are never selectable.
-  return properties ? Object.keys(properties).filter((key) => !credentialFields.has(key)) : undefined;
+  return properties ? Object.keys(properties) : undefined;
 }
 function filterFlag(name: string): string { return name.slice(7).replace(/([a-z0-9])([A-Z])/g, "$1-$2").replaceAll(".", "-").toLowerCase(); }
 const eventFilters: Record<string, string> = { group: "ComputerGroups", os: "OperatingSystem", action: "Events.EventAction", code: "Events.EventCode", type: "Events.EventType", "app-type": "Application.ApplicationType", host: "Computers.HostName", domain: "Computers.HostDomain", user: "Users.UserName", "user-domain": "Users.UserDomain", workstyle: "Policies.WorkstyleName", "app-group": "Policies.ApplicationGroupName", "on-demand": "Policies.OnDemandRule" };
@@ -149,6 +148,39 @@ export function withoutCredentials(value: unknown, redactor: SecretRedactor): un
     return false;
   }).map(([key, child]) => [key, withoutCredentials(child, redactor)]));
   return value;
+}
+export const SECRETS_HIDDEN = "Secret values returned by the API are hidden. Set showSecrets: true in the file profile, or BEYONDTRUST_AXI_SHOW_SECRETS=true for an environment profile, to show them";
+/** Hides vendor-returned credential values unless the profile shows them; the tool's own credential and tokens stay redacted either way. */
+export class VendorSecrets {
+  hidden = false;
+  constructor(private readonly redactor: SecretRedactor, readonly show: boolean) {}
+  apply(value: unknown): unknown {
+    if (this.show) return value;
+    if (typeof value === "string") {
+      const url = value.startsWith("//") ? `https:${value}` : value;
+      const password = URL.canParse(url) ? new URL(url).password : "";
+      if (password) {
+        this.hidden = true;
+        this.redactor.add(password);
+        try { this.redactor.add(decodeURIComponent(password)); } catch {}
+      }
+      return value;
+    }
+    if (Array.isArray(value)) return value.map((child) => this.apply(child));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => {
+      if (!credentialFields.has(key)) return [key, this.apply(child)];
+      if (child === null || child === undefined || child === "") return [key, child];
+      this.register(child);
+      this.hidden = true;
+      return [key, "***redacted***"];
+    }));
+    return value;
+  }
+  private register(value: unknown): void {
+    if (typeof value === "string") this.redactor.add(value);
+    else if (Array.isArray(value)) value.forEach((child) => this.register(child));
+    else if (value && typeof value === "object") Object.values(value).forEach((child) => this.register(child));
+  }
 }
 const cursorSchema = z.strictObject({ version: z.literal(1), binding: z.string(), page: z.number().int().min(1).max(2147483647), size: z.number().int().min(1).max(200), offset: z.number().int().nonnegative().max(2147483647), since: z.string().optional(), until: z.string().optional() });
 
@@ -245,7 +277,7 @@ export function prepareResourceRead(command: string, flags: Map<string, string>,
   return {
     query: new URLSearchParams(query),
     fields: list ? ["data", "count", "total", "cursor", "help"] : ["data"],
-    async run(client: { get: (path: string) => Promise<unknown> }, context: string, redactor: SecretRedactor, diagnostics?: ResponseDiagnostics) {
+    async run(client: { get: (path: string) => Promise<unknown> }, context: string, redactor: SecretRedactor, diagnostics?: ResponseDiagnostics, secrets = new VendorSecrets(redactor, false)) {
       const binding = createHash("sha256").update(JSON.stringify([context, command, path, query.toString()])).digest("hex");
       if (flags.has("--cursor") && cursor?.binding !== binding) invalid("Cursor does not match this profile, command or filters");
       let page = cursor?.page ?? 1, offset = cursor?.offset ?? 0;
@@ -264,7 +296,7 @@ export function prepareResourceRead(command: string, flags: Map<string, string>,
         const override = schema && !Array.isArray(raw) ? pagedResponseOverrides[selectedPath]?.(schema) : undefined;
         const parsed = schema ? validator(override ?? schema, true).safeParse(raw) : undefined;
         if (parsed && !parsed.success) { diagnostics?.validationFailed(parsed.error.issues); badResponse(); }
-        const value = withoutCredentials(parsed?.success ? parsed.data : raw, redactor);
+        const value = secrets.apply(parsed?.success ? parsed.data : raw);
         if (!list) {
           if (!value || typeof value !== "object" || Array.isArray(value)) badResponse();
           return { data: project(value) };

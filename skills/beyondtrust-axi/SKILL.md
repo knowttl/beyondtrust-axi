@@ -16,13 +16,19 @@ Certificate renewal is not built because the export documents only 410 Gone.
 Local discovery commands remain offline.
 Lists default to 50 rows; --all caps at 1000 rows within shared request, time and byte budgets.
 Resume a non-null cursor with the same profile, command, ID, filters and sort.
-Writes require a named file profile, writes.allowWrites and an exact operation allow-list entry; forced read-only takes precedence.
-Preview first, then repeat with --execute and the exact --confirm; deletes additionally require writes.allowDeletes and exact --confirm-delete.
-Policy delete --force also requires policy.delete.force.
+With no setting, file and environment profiles allow reads, downloads and writes, and the API account's own permissions decide what succeeds.
+BEYONDTRUST_AXI_READ_ONLY=true refuses every write.
+writes.allowWrites false, a writes.operations list and writes.allowDeletes false are optional restrictions.
+writes.allowDeletes true is needed only with a writes.operations list, and writes.allowDeletes false always refuses deletes.
+Under Artium, absent settings keep writes, deletes and downloads off until Artium passes them.
+Preview first, then repeat with --execute and the exact --confirm; deletes also need the exact --confirm-delete.
+With a writes.operations list, policy delete --force also needs policy.delete.force in it.
 Computer filter selections have no maximum count; previews show the count and first 20 hosts, and execution confirmations bind that count.
 The server re-applies filters at execution, so membership can change after counting.
 Never replay OUTCOME_UNKNOWN; reconcile remote state using auditId.
-Downloads require downloads.allow and a new private destination file.
+Downloads are reads that write one new private destination file, and downloads.allow false refuses them.
+Secret values the API returns are hidden unless the profile sets showSecrets true, or BEYONDTRUST_AXI_SHOW_SECRETS=true for an environment profile.
+The tool's own client secret and access tokens are never shown.
 Never put secrets in argv or contact a live tenant during automated verification.
 Live compatibility, token lifetime, rate limits, download formats and write-result task semantics remain unverified until commissioning through artium-axi.
 See the README quickstart for running the published npm package and CONTRIBUTING.md for release mechanics.
@@ -32,7 +38,7 @@ See the README Troubleshooting section for API_RESPONSE_INVALID diagnostics.
 
 Effect: write.
 
-Preview computer delete; DELETE /v3/Computers; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation computer.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
+Preview computer delete; DELETE /v3/Computers; delete operation computer.delete, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -78,7 +84,7 @@ npx -y @knowttl/beyondtrust-axi computer delete --help
 
 Effect: write.
 
-Preview computer deactivate; POST /v3/Computers/Deactivate; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation computer.deactivate. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Archives and deletes computers.
+Preview computer deactivate; POST /v3/Computers/Deactivate; delete operation computer.deactivate, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Archives and deletes computers.
 
 | Flag | Meaning |
 |---|---|
@@ -124,7 +130,7 @@ npx -y @knowttl/beyondtrust-axi computer deactivate --help
 
 Effect: write.
 
-Preview group delete; DELETE /v3/Groups/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation group.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
+Preview group delete; DELETE /v3/Groups/{id}; delete operation group.delete, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -146,7 +152,7 @@ npx -y @knowttl/beyondtrust-axi group delete --help
 
 Effect: write.
 
-Preview domain delete; DELETE /v3/AcceptedDomains/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation domain.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
+Preview domain delete; DELETE /v3/AcceptedDomains/{id}; delete operation domain.delete, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -168,7 +174,7 @@ npx -y @knowttl/beyondtrust-axi domain delete --help
 
 Effect: write.
 
-Preview policy delete; DELETE /v3/Policies/{id}; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.delete. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
+Preview policy delete; DELETE /v3/Policies/{id}; delete operation policy.delete, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -180,7 +186,7 @@ Preview policy delete; DELETE /v3/Policies/{id}; requires file-profile writes.al
 | --execute | Send once after re-read and both exact confirmations |
 | --confirm | Exact confirmation from preview |
 | --confirm-delete | Exact deleteConfirmation from preview: DELETE <operation> <count> <targets> |
-| --force | Force deletion; additionally requires operation policy.delete.force (default: false) |
+| --force | Force deletion. A writes.operations list must also contain policy.delete.force (default: false) |
 
 ```sh
 npx -y @knowttl/beyondtrust-axi policy delete <uuid>
@@ -191,7 +197,7 @@ npx -y @knowttl/beyondtrust-axi policy delete --help
 
 Effect: write.
 
-Preview policy discard-draft; PATCH /v3/Policies/{id}/DiscardDraft; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.discard-draft. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Irreversibly discards draft changes.
+Preview policy discard-draft; PATCH /v3/Policies/{id}/DiscardDraft; delete operation policy.discard-draft, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Irreversibly discards draft changes.
 
 | Flag | Meaning |
 |---|---|
@@ -213,7 +219,7 @@ npx -y @knowttl/beyondtrust-axi policy discard-draft --help
 
 Effect: write.
 
-Preview policy app remove; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; requires file-profile writes.allowWrites, writes.allowDeletes and exact operation policy.app.remove. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Removes applications only; never mixed with additions.
+Preview policy app remove; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; delete operation policy.app.remove, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries. Removes applications only; never mixed with additions.
 
 | Flag | Meaning |
 |---|---|
@@ -237,7 +243,7 @@ npx -y @knowttl/beyondtrust-axi policy app remove --help
 
 Effect: write.
 
-Preview admin-request create; POST /v3/AdminAccessRequest; requires file-profile permission for admin-request.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. A pre-approved request grants admin rights.
+Preview admin-request create; POST /v3/AdminAccessRequest; write operation admin-request.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. A pre-approved request grants admin rights.
 
 | Flag | Meaning |
 |---|---|
@@ -262,7 +268,7 @@ npx -y @knowttl/beyondtrust-axi admin-request create --help
 
 Effect: write.
 
-Preview admin-request decide; POST /v3/AdminAccessRequest/approval; requires file-profile permission for admin-request.decide; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview admin-request decide; POST /v3/AdminAccessRequest/approval; write operation admin-request.decide; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -287,7 +293,7 @@ npx -y @knowttl/beyondtrust-axi admin-request decide --help
 
 Effect: write.
 
-Preview auth-request notify; POST /v3/AuthorizationRequest/notification; requires file-profile permission for auth-request.notify; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview auth-request notify; POST /v3/AuthorizationRequest/notification; write operation auth-request.notify; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -309,7 +315,7 @@ npx -y @knowttl/beyondtrust-axi auth-request notify --help
 
 Effect: write.
 
-Preview app-switcher connect; POST /v3/AppSwitcher/connector; requires file-profile permission for app-switcher.connect; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. No connector read endpoint exists in the export; checks API access and previews the registration request.
+Preview app-switcher connect; POST /v3/AppSwitcher/connector; write operation app-switcher.connect; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. No connector read endpoint exists in the export; checks API access and previews the registration request.
 
 | Flag | Meaning |
 |---|---|
@@ -331,7 +337,7 @@ npx -y @knowttl/beyondtrust-axi app-switcher connect --help
 
 Effect: write.
 
-Preview user create; POST /v3/Users; requires file-profile permission for user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview user create; POST /v3/Users; write operation user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -353,7 +359,7 @@ npx -y @knowttl/beyondtrust-axi user create --help
 
 Effect: write.
 
-Preview user update; PUT /v3/Users/{id}; requires file-profile permission for user.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview user update; PUT /v3/Users/{id}; write operation user.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -375,7 +381,7 @@ npx -y @knowttl/beyondtrust-axi user update --help
 
 Effect: write.
 
-Preview user preferences set; PUT /v3/Users/{id}/ModifyUserPreferences; requires file-profile permission for user.preferences; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview user preferences set; PUT /v3/Users/{id}/ModifyUserPreferences; write operation user.preferences; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -397,7 +403,7 @@ npx -y @knowttl/beyondtrust-axi user preferences set --help
 
 Effect: write.
 
-Preview user assign-roles; POST /v3/Users/{id}/AssignRoles; requires file-profile permission for user.assign-roles; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview user assign-roles; POST /v3/Users/{id}/AssignRoles; write operation user.assign-roles; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -419,7 +425,7 @@ npx -y @knowttl/beyondtrust-axi user assign-roles --help
 
 Effect: write.
 
-Preview user disable; PATCH /v3/Users/{id}/Disable; requires file-profile permission for user.disable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview user disable; PATCH /v3/Users/{id}/Disable; write operation user.disable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -440,7 +446,7 @@ npx -y @knowttl/beyondtrust-axi user disable --help
 
 Effect: write.
 
-Preview user enable; PATCH /v3/Users/{id}/Enable; requires file-profile permission for user.enable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview user enable; PATCH /v3/Users/{id}/Enable; write operation user.enable; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -461,7 +467,7 @@ npx -y @knowttl/beyondtrust-axi user enable --help
 
 Effect: write.
 
-Preview user resend-invite; PATCH /v3/Users/{id}/ResendInvite; requires file-profile permission for user.resend-invite; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Sends an invitation email.
+Preview user resend-invite; PATCH /v3/Users/{id}/ResendInvite; write operation user.resend-invite; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Sends an invitation email.
 
 | Flag | Meaning |
 |---|---|
@@ -482,7 +488,7 @@ npx -y @knowttl/beyondtrust-axi user resend-invite --help
 
 Effect: write.
 
-Preview domain create; POST /v3/AcceptedDomains; requires file-profile permission for domain.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview domain create; POST /v3/AcceptedDomains; write operation domain.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -503,7 +509,7 @@ npx -y @knowttl/beyondtrust-axi domain create --help
 
 Effect: write.
 
-Preview domain update; PUT /v3/AcceptedDomains/{id}; requires file-profile permission for domain.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
+Preview domain update; PUT /v3/AcceptedDomains/{id}; write operation domain.update; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -524,7 +530,7 @@ npx -y @knowttl/beyondtrust-axi domain update --help
 
 Effect: write.
 
-Preview scim user create; POST /scim/v3/users; requires file-profile permission for scim.user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Inactive creation is identified in the preview when active is false.
+Preview scim user create; POST /scim/v3/users; write operation scim.user.create; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Inactive creation is identified in the preview when active is false.
 
 | Flag | Meaning |
 |---|---|
@@ -546,7 +552,7 @@ npx -y @knowttl/beyondtrust-axi scim user create --help
 
 Effect: write.
 
-Preview scim user replace; PUT /scim/v3/users/{userID}; requires file-profile permission for scim.user.replace; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview.
+Preview scim user replace; PUT /scim/v3/users/{userID}; write operation scim.user.replace; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview.
 
 | Flag | Meaning |
 |---|---|
@@ -568,7 +574,7 @@ npx -y @knowttl/beyondtrust-axi scim user replace --help
 
 Effect: write.
 
-Preview scim user patch; PATCH /scim/v3/users/{userID}; requires file-profile permission for scim.user.patch; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview.
+Preview scim user patch; PATCH /scim/v3/users/{userID}; write operation scim.user.patch; validates input and re-reads before exact confirmation, durable redacted intent and one send without retries. Deactivation is identified in the preview.
 
 | Flag | Meaning |
 |---|---|
@@ -590,7 +596,7 @@ npx -y @knowttl/beyondtrust-axi scim user patch --help
 
 Effect: write.
 
-Preview policy create; POST /v3/Policies; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
+Preview policy create; POST /v3/Policies; write operation named by replacing command spaces with dots; re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -614,7 +620,7 @@ npx -y @knowttl/beyondtrust-axi policy create --name example --file <policy-file
 
 Effect: write.
 
-Preview policy update; PUT /v3/Policies/{id}; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
+Preview policy update; PUT /v3/Policies/{id}; write operation named by replacing command spaces with dots; re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -637,7 +643,7 @@ npx -y @knowttl/beyondtrust-axi policy update <policy-uuid> --name example
 
 Effect: write.
 
-Preview policy upload; POST /v3/Policies/{id}/Upload; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
+Preview policy upload; POST /v3/Policies/{id}/Upload; write operation named by replacing command spaces with dots; re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -660,7 +666,7 @@ npx -y @knowttl/beyondtrust-axi policy upload <policy-uuid> --file <policy-file>
 
 Effect: write.
 
-Preview policy auto-assign; POST /v3/Groups/AutoAssignPolicyRevision; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
+Preview policy auto-assign; POST /v3/Groups/AutoAssignPolicyRevision; write operation named by replacing command spaces with dots; re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -682,7 +688,7 @@ npx -y @knowttl/beyondtrust-axi policy auto-assign <policy-uuid> --revision <uui
 
 Effect: write.
 
-Preview policy app add; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; requires exact file-profile operation permission (replace command spaces with dots); re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
+Preview policy app add; POST /PolicyEditor/v3/Policy/{policyId}/Windows/ApplicationGroups/Applications or POST /PolicyEditor/v3/Policy/{policyId}/MacOS/ApplicationGroups/Applications; write operation named by replacing command spaces with dots; re-reads targets and sends once after exact confirmation and durable private intent. File inputs are secure, at most 10 MiB, with sha256 bound into confirmation. Policy files are sent byte-identically; application additions require UTF-8 JSON.
 
 | Flag | Meaning |
 |---|---|
@@ -860,7 +866,7 @@ npx -y @knowttl/beyondtrust-axi task status --id <uuid> --fields task
 
 Effect: write.
 
-Preview computer authorise; provide explicit computer UUIDs or a non-empty computer-list filter selection; filter preview counts matches and shows the first 20 hosts with no maximum count; filter execution requires exact count-bearing confirmation; POST /v3/Computers/Authorise; requires file-profile permission for computer.authorise; sends once without retries.
+Preview computer authorise; provide explicit computer UUIDs or a non-empty computer-list filter selection; filter preview counts matches and shows the first 20 hosts with no maximum count; filter execution requires exact count-bearing confirmation; POST /v3/Computers/Authorise; write operation computer.authorise; sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -907,7 +913,7 @@ npx -y @knowttl/beyondtrust-axi computer authorise --host example
 
 Effect: write.
 
-Preview computer reject; positional computer UUIDs required; POST /v3/Computers/Reject; requires file-profile permission for computer.reject; sends once without retries.
+Preview computer reject; positional computer UUIDs required; POST /v3/Computers/Reject; write operation computer.reject; sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -928,7 +934,7 @@ npx -y @knowttl/beyondtrust-axi computer reject <uuid> --execute --confirm '<exa
 
 Effect: write.
 
-Preview computer archive; positional computer UUIDs required; POST /v3/Computers/{computerId}/archive or /v3/Computers/archive; requires file-profile permission for computer.archive; sends once without retries.
+Preview computer archive; positional computer UUIDs required; POST /v3/Computers/{computerId}/archive or /v3/Computers/archive; write operation computer.archive; sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -949,7 +955,7 @@ npx -y @knowttl/beyondtrust-axi computer archive <uuid> --execute --confirm '<ex
 
 Effect: write.
 
-Preview computer unarchive; positional computer UUIDs required; POST /v3/Computers/{computerId}/Unarchive or /v3/Computers/Unarchive; requires file-profile permission for computer.unarchive; sends once without retries.
+Preview computer unarchive; positional computer UUIDs required; POST /v3/Computers/{computerId}/Unarchive or /v3/Computers/Unarchive; write operation computer.unarchive; sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -970,7 +976,7 @@ npx -y @knowttl/beyondtrust-axi computer unarchive <uuid> --execute --confirm '<
 
 Effect: write.
 
-Preview computer logs request; positional computer UUIDs required (exactly 1); POST /v3/Computers/Logs/Request; requires file-profile permission for computer.logs.request; sends once without retries.
+Preview computer logs request; positional computer UUIDs required (exactly 1); POST /v3/Computers/Logs/Request; write operation computer.logs.request; sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -991,7 +997,7 @@ npx -y @knowttl/beyondtrust-axi computer logs request <uuid> --execute --confirm
 
 Effect: write.
 
-Preview computer details request; positional computer UUIDs required (exactly 1); POST /v3/Computers/Details/Request; requires file-profile permission for computer.details.request; sends once without retries.
+Preview computer details request; positional computer UUIDs required (exactly 1); POST /v3/Computers/Details/Request; write operation computer.details.request; sends once without retries.
 
 | Flag | Meaning |
 |---|---|
@@ -1012,7 +1018,7 @@ npx -y @knowttl/beyondtrust-axi computer details request <uuid> --execute --conf
 
 Effect: read.
 
-Download raw bytes (GET /v3/Computers/Logs/{id}/Content); requires file-profile downloads.allow; new 0600 file only, maximum 50 MiB.
+Download raw bytes (GET /v3/Computers/Logs/{id}/Content); a read that is refused only when downloads.allow is false; new 0600 file only, maximum 50 MiB.
 
 | Flag | Meaning |
 |---|---|
@@ -1032,7 +1038,7 @@ npx -y @knowttl/beyondtrust-axi computer log download --help
 
 Effect: read.
 
-Download raw bytes (GET /v3/Policies/{id}/Content); requires file-profile downloads.allow; new 0600 file only, maximum 50 MiB.
+Download raw bytes (GET /v3/Policies/{id}/Content); a read that is refused only when downloads.allow is false; new 0600 file only, maximum 50 MiB.
 
 | Flag | Meaning |
 |---|---|
@@ -1052,7 +1058,7 @@ npx -y @knowttl/beyondtrust-axi policy download --help
 
 Effect: read.
 
-Download raw bytes (GET /v3/Policies/PolicyRevision/{policyRevisionId}/Content); requires file-profile downloads.allow; new 0600 file only, maximum 50 MiB.
+Download raw bytes (GET /v3/Policies/PolicyRevision/{policyRevisionId}/Content); a read that is refused only when downloads.allow is false; new 0600 file only, maximum 50 MiB.
 
 | Flag | Meaning |
 |---|---|
@@ -1072,7 +1078,7 @@ npx -y @knowttl/beyondtrust-axi policy revision download --help
 
 Effect: read.
 
-Download raw bytes (GET /v3/File/download/GetYamlApiDefinitionFile); requires file-profile downloads.allow; new 0600 file only, maximum 50 MiB.
+Download raw bytes (GET /v3/File/download/GetYamlApiDefinitionFile); a read that is refused only when downloads.allow is false; new 0600 file only, maximum 50 MiB.
 
 | Flag | Meaning |
 |---|---|
@@ -1092,7 +1098,7 @@ npx -y @knowttl/beyondtrust-axi api-definition download --help
 
 Effect: write.
 
-Preview group create; POST /v3/Groups; requires file-profile permission for group.create; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group create; POST /v3/Groups; write operation group.create; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1116,7 +1122,7 @@ npx -y @knowttl/beyondtrust-axi group create --name example
 
 Effect: write.
 
-Preview group update; PUT /v3/Groups; requires file-profile permission for group.update; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group update; PUT /v3/Groups; write operation group.update; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1139,7 +1145,7 @@ npx -y @knowttl/beyondtrust-axi group update <group-uuid> --name example
 
 Effect: write.
 
-Preview group set-default; PATCH /v3/Groups/{id}/MarkAsDefault; requires file-profile permission for group.set-default; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group set-default; PATCH /v3/Groups/{id}/MarkAsDefault; write operation group.set-default; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1160,7 +1166,7 @@ npx -y @knowttl/beyondtrust-axi group set-default <group-uuid>
 
 Effect: write.
 
-Preview group assign-policy; POST /v3/Groups/{id}/AssignPolicyRevision or POST /v3/Groups/AssignPolicyToMultipleGroups; requires file-profile permission for group.assign-policy; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group assign-policy; POST /v3/Groups/{id}/AssignPolicyRevision or POST /v3/Groups/AssignPolicyToMultipleGroups; write operation group.assign-policy; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1182,7 +1188,7 @@ npx -y @knowttl/beyondtrust-axi group assign-policy <group-uuid> --revision <uui
 
 Effect: write.
 
-Preview group clear-policy; PATCH /v3/Groups/{id}/ClearPolicy or POST /v3/Groups/bulkclearpolicy; requires file-profile permission for group.clear-policy; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group clear-policy; PATCH /v3/Groups/{id}/ClearPolicy or POST /v3/Groups/bulkclearpolicy; write operation group.clear-policy; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1203,7 +1209,7 @@ npx -y @knowttl/beyondtrust-axi group clear-policy <group-uuid>
 
 Effect: write.
 
-Preview group add-computers; POST /v3/Groups/{id}/AssignComputers; requires file-profile permission for group.add-computers; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group add-computers; POST /v3/Groups/{id}/AssignComputers; write operation group.add-computers; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1248,7 +1254,7 @@ npx -y @knowttl/beyondtrust-axi group add-computers <group-uuid> <computer-uuid>
 
 Effect: write.
 
-Preview group import-computers; POST /v3/Groups/{id}/AssignComputersByCsv; requires file-profile permission for group.import-computers; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group import-computers; POST /v3/Groups/{id}/AssignComputersByCsv; write operation group.import-computers; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|
@@ -1270,7 +1276,7 @@ npx -y @knowttl/beyondtrust-axi group import-computers <group-uuid> --file <csv>
 
 Effect: write.
 
-Preview group remove-computers; POST /v3/Groups/UnassignComputers; requires file-profile permission for group.remove-computers; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
+Preview group remove-computers; POST /v3/Groups/UnassignComputers; write operation group.remove-computers; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.
 
 | Flag | Meaning |
 |---|---|

@@ -14,7 +14,7 @@ const read = (path: string) => readFileSync(new URL(path, root));
 const pin: typeof import("../inventory/specs.json") = JSON.parse(read("inventory/specs.json").toString("utf8"));
 const bytes = read(pin.file);
 const spec: { paths: Record<string, Record<string, unknown>>; components: { securitySchemes: { oauth2: { flows: { clientCredentials: { tokenUrl: string } } } } } } = JSON.parse(bytes.toString("utf8"));
-const { coverage }: { coverage: { method: string; path: string; classification: string; status: string; sharedDelete?: boolean }[] } = JSON.parse(read("inventory/capabilities.json").toString("utf8"));
+const { coverage }: { coverage: { method: string; path: string; classification: string; effect?: string; status: string; sharedDelete?: boolean }[] } = JSON.parse(read("inventory/capabilities.json").toString("utf8"));
 const operations = Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods)
   .filter((method) => ["get", "post", "put", "patch", "delete"].includes(method))
   .map((method) => `${method.toUpperCase()} ${path}`)).sort();
@@ -22,6 +22,8 @@ const recorded = coverage.map(({ method, path }) => `${method} ${path}`).sort();
 const counts = Object.fromEntries(["read", "download", "write", "delete", "not-built"].map((kind) => [kind, coverage.filter((row) => row.classification === kind).length]));
 const implemented = ["/v3/About", "/v3/Tasks/{id}", ...Object.values(resourceReads).flatMap(({ path, variants }) => [path, ...Object.values(variants ?? {})]), ...Object.values(downloads)];
 const implementedWrites = [...new Set([...Object.values(computerWrites).flat().map((path) => `POST ${path}`), ...[...Object.values(groupWrites), ...Object.values(policyWrites), ...Object.values(identityWrites), ...Object.values(jitWrites), ...Object.values(deletes)].flat().map(({ method, path }) => `${method} ${path}`)])];
+// Downloads only read from the API; every other or unknown classification is labelled a write.
+const effectOf = (classification: string) => ["read", "download"].includes(classification) ? "read" : "write";
 if (process.argv.slice(2).some((arg) => arg !== "--check")
   || createHash("sha256").update(bytes).digest("hex") !== pin.sha256
   || pin.originalSha256 !== "02e50021358738930d6f009c78e8330f67a37a4bfd761e182f870b592cfe042f"
@@ -30,6 +32,7 @@ if (process.argv.slice(2).some((arg) => arg !== "--check")
   || coverage.some((row) => !["planned", "implemented", "not-built"].includes(row.status)
     || (row.status === "implemented" && !(row.method === "GET" && implemented.includes(row.path)) && !implementedWrites.includes(`${row.method} ${row.path}`)))
   || coverage.filter((row) => row.status === "implemented").length !== implemented.length + implementedWrites.length
+  || coverage.some((row) => row.effect !== effectOf(row.classification))
   || coverage.filter((row) => row.sharedDelete).length !== 2
   || spec.components.securitySchemes.oauth2.flows.clientCredentials.tokenUrl !== pin.substitution.replacement
   || pin.substitution.replacement !== "https://example-services.pm.beyondtrustcloud.com/oauth/connect/token") {

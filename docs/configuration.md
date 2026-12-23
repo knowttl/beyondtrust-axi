@@ -15,9 +15,7 @@ The default SecretRef alone does not select an environment profile.
     "example": {
       "host": "example-services.pm.beyondtrustcloud.com",
       "clientId": "synthetic-client",
-      "clientSecret": { "env": "BEYONDTRUST_AXI_CLIENT_SECRET" },
-      "downloads": { "allow": false },
-      "writes": { "allowWrites": false, "allowDeletes": false, "operations": [] }
+      "clientSecret": { "env": "BEYONDTRUST_AXI_CLIENT_SECRET" }
     }
   }
 }
@@ -41,7 +39,8 @@ Secret files strip a BOM and trailing whitespace; secrets and their escaped/enco
 | BEYONDTRUST_AXI_HOST | Environment profile host | Required with client ID and secret |
 | BEYONDTRUST_AXI_CLIENT_ID | Environment profile client ID | Required with host and secret |
 | BEYONDTRUST_AXI_CLIENT_SECRET | Default secret source | Required for env profile |
-| BEYONDTRUST_AXI_READ_ONLY | Forced read-only: 1/true, 0/false | Unset |
+| BEYONDTRUST_AXI_READ_ONLY | 1/true refuses every write, 0/false adds no restriction | Unset |
+| BEYONDTRUST_AXI_SHOW_SECRETS | Environment profile only: 1/true shows secret values the API returns, 0/false hides them | Unset, hidden |
 | XDG_CONFIG_HOME | Absolute Unix config base | ~/.config |
 | XDG_STATE_HOME | Absolute Unix state base | ~/.local/state |
 | APPDATA | Absolute Windows config base | ~/AppData/Roaming |
@@ -50,7 +49,28 @@ Secret files strip a BOM and trailing whitespace; secrets and their escaped/enco
 Unix defaults are ~/.config/beyondtrust-axi/config.json and ~/.local/state/beyondtrust-axi.
 Windows defaults use APPDATA/beyondtrust-axi/config.json and LOCALAPPDATA/beyondtrust-axi.
 Windows ignores XDG; relative base overrides use platform defaults.
-Partial environment profiles fail closed unless --profile or BEYONDTRUST_AXI_PROFILE selects a file profile; environment profiles never enable writes, deletes or downloads.
-Unknown profile fields and invalid read-only overrides fail closed.
-File profiles default downloads.allow, writes.allowWrites and writes.allowDeletes to false with no allowed operations.
+Partial environment profiles fail closed unless --profile or BEYONDTRUST_AXI_PROFILE selects a file profile.
+Unknown profile fields and invalid read-only or show-secrets values fail closed.
+
+## Reads, writes and secrets
+
+The API account's own roles in the tenant decide what a command may do, and the profile settings below only add restrictions.
+With no setting, a file profile or an environment profile allows reads, downloads and writes.
+Every write still needs a preview, `--execute`, the exact `--confirm` and a durable redacted intent before one send, and deletes also need the exact `--confirm-delete`.
+`BEYONDTRUST_AXI_READ_ONLY=true` refuses every write and wins over every profile setting.
+
+| Setting | Absent | Present |
+|---|---|---|
+| writes.allowWrites | Writes allowed | false refuses every write, true allows every write unless an operations list restricts it |
+| writes.operations | Every write allowed | Only the listed operations, and an empty list allows none |
+| writes.allowDeletes | Deletes allowed, unless the profile has an operations list | false refuses deletes, true allows the deletes the other settings allow |
+| downloads.allow | Downloads allowed | false refuses downloads |
+| showSecrets | Secret values the API returns are hidden | true shows them |
+
+Downloads read from the API and save one new private file, so they follow reading, and the new-file-only, 0600 and 50 MiB rules always apply.
+A profile with an operations list keeps its earlier meaning that deletes need `writes.allowDeletes: true`, and with a list `policy delete --force` also needs `policy.delete.force` in it.
+Environment profiles have no `writes` or `downloads` object, so only BEYONDTRUST_AXI_READ_ONLY restricts them, and BEYONDTRUST_AXI_SHOW_SECRETS sets their showSecrets.
+The show-secrets setting is never a command line flag, and the profile's client secret and access tokens are never shown.
+When Artium hosts the tool it sets BEYONDTRUST_AXI_WRITE_LOG, and absent settings then keep writes, deletes and downloads off and secrets hidden, because Artium passes the settings it allows explicitly.
+No command writes a profile, so no command adds restrictive defaults.
 Setting permissions does not enable unimplemented commands; see the [current command overview](../README.md#what-it-covers).

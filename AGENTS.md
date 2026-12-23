@@ -15,7 +15,8 @@ inventory/specs.json records the export hashes, and inventory/capabilities.json 
 Only lowercase DNS hosts ending .beyondtrustcloud.com over verified HTTPS without redirects are allowed, and hosts never change automatically.
 Never expose secret-derived strings in argv, output, errors or journals.
 Writes need every gate in docs/design.md and one send after durable redacted intent.
-Deletes also need writes.allowDeletes and exact --confirm-delete.
+Deletes also need the exact --confirm-delete.
+writes.allowDeletes true is needed only with a writes.operations list, and false always refuses deletes.
 Never replay ambiguous writes or mix application additions and removals.
 Later API fixtures cite method and path from the committed export.
 Keep secrets, customer identifiers, internal hosts and process notes outside git.

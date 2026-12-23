@@ -3,7 +3,7 @@ import { lstat, mkdir, open } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { AxiError } from "axi-sdk-js";
 import { newPrivateFile } from "./private-file.js";
-import type { SelectedProfile } from "./profiles.js";
+import type { Access } from "./profiles.js";
 import type { SecretRedactor } from "./redact.js";
 
 export class UnknownWriteOutcome extends AxiError {
@@ -12,14 +12,20 @@ export class UnknownWriteOutcome extends AxiError {
   }
 }
 
-export function requireWritePermission(profile: SelectedProfile, forcedReadOnly: boolean, operation: string): void {
-  if (forcedReadOnly || profile.source === "env-profile" || !profile.writes.allowWrites || !profile.writes.operations.includes(operation)) {
-    throw new AxiError("Write operation is disabled for this profile", "WRITES_DISABLED", [`Use a named file profile with writes.allowWrites and add "${operation}" to writes.operations; forced read-only takes precedence`]);
-  }
+export function requireWritePermission(access: Access, operation: string): void {
+  if (access.writes && (access.operations === undefined || access.operations.includes(operation))) return;
+  const reason = access.forcedReadOnly ? `BEYONDTRUST_AXI_READ_ONLY is true and refuses every write, including "${operation}"`
+    : access.hosted ? `This hosted run allows only the writes Artium passes. Ask the Artium administrator to allow "${operation}"`
+      : access.writes ? `writes.operations restricts this profile. Add "${operation}" to it or remove the list`
+        : access.operations?.length === 0 ? `writes.operations is empty. Add "${operation}" to it or remove the list`
+          : `writes.allowWrites is false in this profile and refuses "${operation}". Remove it or set it to true`;
+  throw new AxiError("Write operation is disabled for this profile", "WRITES_DISABLED", [reason]);
 }
 
-export function requireDeletePermission(profile: SelectedProfile): void {
-  if (profile.source === "env-profile" || !profile.writes.allowDeletes) throw new AxiError("Delete operations are disabled for this profile", "DELETES_DISABLED", ["Enable writes.allowDeletes in a named file profile"]);
+export function requireDeletePermission(access: Access): void {
+  if (!access.deletes) throw new AxiError("Delete operations are disabled for this profile", "DELETES_DISABLED", [access.hosted
+    ? "This hosted run allows deletes only when Artium passes Allow deletes"
+    : "Set writes.allowDeletes to true. A profile with a writes.operations list needs it, and false always refuses deletes"]);
 }
 
 export async function coordinateWrite(options: {

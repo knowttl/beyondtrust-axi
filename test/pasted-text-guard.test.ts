@@ -64,7 +64,7 @@ function runFreshness(step: Step | undefined, docsRoot: string) {
 
 function docsFixture(stale: boolean): string {
   const dir = mkdtempSync(join(tmpdir(), "docs-fixture-"));
-  for (const path of ["docs/commands.md", "skills/beyondtrust-axi/SKILL.md"]) {
+  for (const path of ["inventory/commands.json", "docs/commands.md", "skills/beyondtrust-axi/SKILL.md"]) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     const content = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
     writeFileSync(join(dir, path), stale && path === "docs/commands.md" ? `${content}\nstale\n` : content);
