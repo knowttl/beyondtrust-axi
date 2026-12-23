@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/knowttl/beyondtrust-axi/compare/v0.1.8...v0.2.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* A profile with no writes or downloads setting, and any environment profile, can now send writes, deletes and downloads that the API account is allowed to make, still only after a preview and exact confirmation. To keep the old behaviour, set BEYONDTRUST_AXI_READ_ONLY=true, or set writes.allowWrites to false and downloads.allow to false in the profile. Vendor-returned secret fields now appear as ***redacted*** instead of being omitted.
+
+### Features
+
+* add selective test command with shared-file fallback ([#71](https://github.com/knowttl/beyondtrust-axi/issues/71)) ([d700990](https://github.com/knowttl/beyondtrust-axi/commit/d70099049ed36c45c1328cd3f2936b789947012b))
+* let the API account's permissions decide reads and writes, with optional restrictions and a secrets switch ([#86](https://github.com/knowttl/beyondtrust-axi/issues/86)) ([f1b567d](https://github.com/knowttl/beyondtrust-axi/commit/f1b567d8a15be40c32dfc2c6243c569b4de6a1c6))
+* publish command effects and drop the tool-only twenty-target cap ([#84](https://github.com/knowttl/beyondtrust-axi/issues/84)) ([1e8adbe](https://github.com/knowttl/beyondtrust-axi/commit/1e8adbe229e3aaff4f38d2e1c69524923e7364d8))
+
+
+### Bug Fixes
+
+* drop trailing spaces and doubled periods from command descriptions ([#81](https://github.com/knowttl/beyondtrust-axi/issues/81)) ([ba6ee1a](https://github.com/knowttl/beyondtrust-axi/commit/ba6ee1a1d7e879e932240e02477a7cae8912327c))
+* leave Codex config.toml untouched when installing hooks ([#85](https://github.com/knowttl/beyondtrust-axi/issues/85)) ([95fa264](https://github.com/knowttl/beyondtrust-axi/commit/95fa264cf0324e12e8a68363d398891e0b17112d))
+
 ## [0.1.8](https://github.com/knowttl/beyondtrust-axi/compare/v0.1.7...v0.1.8) (2026-11-02)
 
 
