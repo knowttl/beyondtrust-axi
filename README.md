@@ -74,6 +74,7 @@ Setup installs or repairs Claude Code SessionStart settings, Codex SessionStart 
 It preserves unrelated settings, reports failures with exit code 1, and reports unchanged integrations on repeat setup.
 Setup never creates or edits Codex's TOML configuration file.
 Codex 0.124 and later run hooks by default, so set `hooks = true` in its `[features]` table yourself only if you turned hooks off.
+On Codex 0.124.0 to 0.128.0 the setting is named `codex_hooks`.
 Restart your agent after setup; Codex may require its own hook trust approval.
 The hook always reports offline local readiness, never live API verification, and has a three-second host timeout.
 Setup uses a PATH-verified hook executable when it resolves to this installation, otherwise an absolute Node and script path; repeat setup after relocating the installation.
@@ -173,14 +174,18 @@ The export's Policy Editor application-group examples use PascalCase keys that c
 ## Safety
 
 Secrets use env/file SecretRefs, never inline config or argv; output redacts secret-derived strings before truncation.
-Read responses omit password properties and documented audit integration credential fields, including with --full.
-Credential values discovered in those fields or URL passwords, including percent-encoded passwords, are redacted wherever repeated in the validated response before row selection, event projection and truncation.
+The profile's client secret, the token request and access tokens are never shown, whatever the profile says.
+Secret values the API returns, such as SCIM passwords, URL passwords and the documented audit integration credential fields, are hidden by default.
+Hidden values are replaced by `***redacted***` wherever repeated in the validated response, before row selection, event projection and truncation, and the output's help says once that they are hidden.
+Set `showSecrets: true` in a file profile, or `BEYONDTRUST_AXI_SHOW_SECRETS=true` for an environment profile, to show them as the API returns them.
+This setting is never a command line flag.
+No command fetches a new or existing secret as its result, and SCIM passwords supplied in write files stay redacted from previews, results and journals.
 Hosts must be lowercase DNS names ending .beyondtrustcloud.com, without scheme, port, path, userinfo or IP; origins are HTTPS only.
 TLS certificate verification is always enabled and redirects are refused.
 Tokens stay in memory for one command, using OAuth2 client credentials with form-encoded `grant_type=client_credentials`, `client_id`, `client_secret` and the fixed Management API `scope=urn:management:api`.
 Resource reads share a budget of 10 requests including authentication and 60 seconds; JSON responses share an 8 MiB cap.
 For home's smaller startup budget, see [Quickstart](#quickstart).
-Downloads require a named file profile with downloads.allow enabled and a new --out path.
+Downloads read from the API and write one new private --out file, so they follow reading and `downloads.allow: false` is the only setting that refuses them.
 Successful downloads stream raw bytes without parsing or printing the body, with a separate 50 MiB content cap and the same request and time budgets.
 The destination is created exclusively with mode 0600 on POSIX; existing files and symlinks are refused.
 For failure cleanup, Windows file protections and platform verification limits, see [Downloads](docs/downloads.md).
@@ -193,11 +198,16 @@ Non-success HTTP responses use status and headers for stable error codes.
 HTTP 400 responses and token endpoint 401 responses read JSON error bodies up to a separate 1 MiB per-response cap and two seconds; unreadable, invalid or oversized bodies retain status-based errors.
 For resource error messages and recovery guidance, see [Troubleshooting](#troubleshooting).
 Other non-success responses are handled from status and headers without waiting for or parsing their bodies.
-Environment profiles cannot enable writes, deletes or downloads.
-File profile permissions default to deny: downloads.allow, writes.allowWrites and writes.allowDeletes are false, with an empty operation list.
-BEYONDTRUST_AXI_READ_ONLY=1 or true overrides write permissions; invalid values fail closed.
-Computer writes require a named file profile with writes.allowWrites and the exact operation in its operations list, for example `computer.authorise`.
-They validate locally, re-read the targets and preview by default; preview makes no mutation and creates no journal.
+beyondtrust-axi acts for the API account it is given, so the account's own roles in the tenant decide what a read or write may do.
+With no setting, file profiles and environment profiles allow reads, downloads and writes, and every write still needs its preview and exact confirmation.
+BEYONDTRUST_AXI_READ_ONLY=1 or true refuses every write and always wins, and invalid values fail closed.
+The profile's `writes` object only restricts: `allowWrites: false` refuses writes, an `operations` list allows only the listed operations, for example `computer.authorise`, and an empty list allows none.
+`allowWrites: true` without a list allows every write.
+Deletes are writes, and `writes.allowDeletes: false` refuses them.
+A profile with an `operations` list keeps its earlier meaning that deletes also need `writes.allowDeletes: true`.
+When Artium hosts the tool, absent settings keep writes, deletes and downloads off, and Artium passes the settings it allows explicitly.
+The vendor's answer decides the rest: an HTTP 401 or 403 to a write is reported as a failure with the API's reason, and nothing was changed.
+Computer writes validate locally, re-read the targets and preview by default; preview makes no mutation and creates no journal.
 Repeat the command with --execute and the exact --confirm phrase to persist a private durable intent and send once.
 Authorise accepts the same filter flags as computer list instead of IDs, for example --host example or --group-id <uuid>; --group <uuid> selects the destination group.
 Filter previews count matching computers and show the first 20 hosts, with no maximum count.
@@ -205,7 +215,7 @@ Confirmation binds the count, filter fields and destination group; the server re
 Unfiltered all-computer selections are refused; reject, archive and unarchive accept only IDs, and logs/details request require exactly one ID.
 Explicit selections accept any number of distinct UUIDs, because the PM Cloud API sets no maximum on its `computerIds`, `groupIds` or application delete arrays in `inventory/swagger.json`.
 Write preparation allows six requests plus one per explicit target, and at least 26, for target re-reads, an optional group re-read, authentication and bounded read recovery, within the same 60 seconds and 8 MiB.
-Group writes require the exact group operation in the file profile and use the same preview, confirmation and durable intent gates.
+Group writes use the same preview, confirmation and durable intent gates, and an operations list must name the group operation.
 Group update previews the diff and preserves fields not supplied.
 Clear-policy names any assigned policy that endpoints lose and also accepts groups with no assigned policy.
 Add-computers and remove-computers also accept computer-list filters with counted, unbounded selections.
@@ -242,10 +252,10 @@ Domain create takes a domain argument, and domain update takes a UUID followed b
 The journal stores an auditId, operation, time and redacted request in a new private file under the state directory's writes subdirectory.
 Journal contents are flushed before sending; POSIX also flushes the directory, and Windows uses the existing handle-bound protected-file writer.
 On OUTCOME_UNKNOWN, reconcile remote state using the returned auditId before any further action; never replay an ambiguous write.
-Deletes additionally require writes.allowDeletes and exact --confirm-delete.
+Deletes additionally require exact --confirm-delete and are refused by the delete settings above.
 See the [command overview](#what-it-covers) for delete commands.
 Preview returns confirmation and deleteConfirmation; execution requires both --confirm and --confirm-delete exactly as returned after re-reading current targets.
-Policy delete previews assigned groups; --force additionally requires the policy.delete.force operation.
+Policy delete previews assigned groups, and with an operations list --force also needs the policy.delete.force operation in it.
 Policy app remove accepts a policy UUID, --os windows|macos, --app-group and one or more application UUIDs, verifies group membership and sends only the documented delete array.
 Computer delete and deactivate support explicit UUIDs or computer-list filters with a count-bearing confirmation and no maximum filter count.
 Deactivate archives and deletes computers; discard-draft irreversibly loses policy draft changes.
@@ -264,7 +274,7 @@ Run beyondtrust-axi config path to locate the effective paths.
 Config precedence is --config, BEYONDTRUST_AXI_CONFIG, then platform path.
 Profile precedence is --profile, BEYONDTRUST_AXI_PROFILE, complete environment profile, config defaultProfile, then sole file profile.
 The [configuration guide](docs/configuration.md) lists every environment variable, SecretRef format and file protection requirement.
-The [credential schema](axi-credential.schema.json) describes host, clientId, clientSecret, downloads and write permissions for integration consumers.
+The [credential schema](axi-credential.schema.json) describes host, clientId, clientSecret, the optional download and write restrictions and showSecrets for integration consumers.
 
 ## Output and exit codes
 
@@ -297,17 +307,17 @@ Bare --version, -v and -V print the package version without loading the command 
 | AUTH_FAILED | Token endpoint 400/401 with invalid_client: check the profile clientId and clientSecret; the secret may have been regenerated. Resource 401: check the API account's access to the named Management, SCIM or Policy Editor API. |
 | API_BAD_REQUEST | For resource requests, check command options and values against the returned API reason, when available. |
 | NOT_FOUND | For a recognized resource-ID route, follow the returned resource-list command to find valid IDs; for tasks, check the ID returned by the API. |
-| API_FORBIDDEN | Check API account permissions. |
+| API_FORBIDDEN | The tenant refused the API account. For a write, nothing was changed. Check the returned reason and the account's role. |
 | REDIRECT_REFUSED | Verify the configured host; redirects are never followed. |
 | RATE_LIMITED | Retry later; automatic read retries are bounded. |
 | LIMIT_EXCEEDED | Reduce the selection or run the command again. |
 | TRANSPORT_ERROR | Check HTTPS connectivity and the configured host. |
 | API_RESPONSE_INVALID, AUTH_RESPONSE_INVALID | Check API compatibility with the committed export using the bounded response diagnostics. |
-| DOWNLOADS_DISABLED | Enable downloads.allow in a named file profile. |
+| DOWNLOADS_DISABLED | The profile sets downloads.allow to false. Remove it or set it to true. Hosted runs use artium-axi download. |
 | DOWNLOAD_FILE_ERROR | Check destination permissions and free space; follow [partial-file cleanup guidance](docs/downloads.md) before retrying with a new --out path. |
-| WRITES_DISABLED | Check forced read-only and writes.allowWrites in a named file profile; the help names the exact operation to add to writes.operations. |
+| WRITES_DISABLED | BEYONDTRUST_AXI_READ_ONLY, writes.allowWrites false or a writes.operations list refused the write. The help names the setting and the exact operation. |
 | CONFIRMATION_REQUIRED | Preview again and copy the exact confirmation after checking the targets and count. |
-| DELETES_DISABLED | Enable writes.allowDeletes in a named file profile with the exact delete operation allowed. |
+| DELETES_DISABLED | Set writes.allowDeletes to true. A profile with an operations list needs it, and false always refuses deletes. |
 | DELETE_CONFIRM_REQUIRED | Preview again and copy deleteConfirmation exactly into --confirm-delete. |
 | JOURNAL_ERROR | Repair private state directory permissions or storage; no write was sent. |
 | OUTCOME_UNKNOWN | Use auditId to reconcile remote state; do not replay the request. |

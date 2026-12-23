@@ -12,7 +12,7 @@ test("auth status validates a local SecretRef without printing credential materi
   const f = fixture();
   const result = await f.run(["auth", "status"]);
   expect(result.code).toBe(0);
-  expect(result.data).toMatchObject({ profile: "example", host: "example.pm.beyondtrustcloud.com", clientSecret: "env", readOnly: true });
+  expect(result.data).toMatchObject({ profile: "example", host: "example.pm.beyondtrustcloud.com", clientSecret: "env", readOnly: false, showSecrets: false });
   expect(result.output).not.toContain("synthetic-secret-sentinel");
   expect(result.output).not.toContain("synthetic-client");
   expect(result.output).not.toContain("SYNTHETIC_SECRET");
@@ -69,12 +69,16 @@ test.each(["HOST", "CLIENT_ID"])("profile flags take precedence over partial env
   expect((await f.run(["auth", "status", "--profile", "example"])).data).toMatchObject({ host: "example.pm.beyondtrustcloud.com", source: "flag" });
 });
 
-test("a complete environment profile overrides the default and cannot enable writes or downloads", () => {
+test("a complete environment profile overrides the default and, with no setting, allows reads, downloads and writes", () => {
   const f = fixture();
   Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example-services.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "synthetic-env-client", BEYONDTRUST_AXI_CLIENT_SECRET: "synthetic-env-secret" });
   const store = credentialStore(f.context);
   const profile = store.select(store.load().config);
-  expect(profile).toMatchObject({ host: "example-services.pm.beyondtrustcloud.com", source: "env-profile", writes: { allowWrites: false, allowDeletes: false, operations: [] }, downloads: { allow: false } });
+  expect(profile).toMatchObject({ host: "example-services.pm.beyondtrustcloud.com", source: "env-profile", showSecrets: false });
+  expect(store.access(profile)).toEqual({ writes: true, deletes: true, downloads: true, showSecrets: false, forcedReadOnly: false, hosted: false });
+  f.env.BEYONDTRUST_AXI_READ_ONLY = "1";
+  f.env.BEYONDTRUST_AXI_SHOW_SECRETS = "true";
+  expect(store.access(store.select(store.load().config))).toMatchObject({ writes: false, deletes: false, downloads: true, showSecrets: true });
 });
 
 test("environment profile hosts reject a trailing newline", async () => {
@@ -122,12 +126,12 @@ test.each(["https://example.pm.beyondtrustcloud.com", "EXAMPLE.pm.beyondtrustclo
   expect((await f.run(["auth", "status"])).data).toMatchObject({ error: { code: "CONFIG_INVALID" } });
 });
 
-test("delete permission defaults closed independently of write permission", () => {
+test("a profile with an operations list keeps deletes off unless allowDeletes is true", () => {
   const f = fixture();
   f.profile.profiles.example.writes = { allowWrites: true, operations: ["computer.authorise"] };
   f.save();
   const store = credentialStore(f.context);
-  expect(store.select(store.load().config).writes).toEqual({ allowWrites: true, allowDeletes: false, operations: ["computer.authorise"] });
+  expect(store.access(store.select(store.load().config))).toMatchObject({ writes: true, operations: ["computer.authorise"], deletes: false });
 });
 
 test.each([

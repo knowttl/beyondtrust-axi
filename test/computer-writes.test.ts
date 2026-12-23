@@ -20,12 +20,12 @@ afterEach(() => { for (const f of fixtures.splice(0)) f.cleanup(); });
 const detail = () => response({ id, endpointInformation: { systemDnsHostName: "example" } });
 function page(count: number) { return response({ pageNumber: 1, pageSize: 20, totalRecordCount: count, pageCount: Math.ceil(count / 20), data: Array.from({ length: Math.min(count, 20) }, () => ({ id, host: "example" })) }); }
 
-test.each(["forced", "disabled", "operation", "env"])("denies %s writes before authentication", async (gate) => {
+test.each(["forced", "disabled", "operation", "hosted-env"])("denies %s writes before authentication", async (gate) => {
   const f = fixture();
   if (gate === "forced") f.env.BEYONDTRUST_AXI_READ_ONLY = "true";
   if (gate === "disabled") f.profile.profiles.example.writes.allowWrites = false;
   if (gate === "operation") f.profile.profiles.example.writes.operations = ["computer.authorise.extra"];
-  if (gate === "env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret" });
+  if (gate === "hosted-env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret", BEYONDTRUST_AXI_WRITE_LOG: "/state/writes.log" });
   f.save();
   const cloud = fakeCloud();
   expect((await f.run(["computer", "authorise", id], {}, cloud)).data).toMatchObject({ error: { code: "WRITES_DISABLED" } });

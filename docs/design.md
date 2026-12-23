@@ -17,8 +17,11 @@ For implemented write gates and retry protections, see [Safety](../README.md#saf
 Default lists return 50 rows; --all caps at 1000 rows, 10 requests, 60 seconds and 8 MiB with bound opaque cursors.
 Paged requests cap page size at 200.
 For event ingestion-time and search-window semantics, see [What it covers](../README.md#what-it-covers).
-Writes require forced-read-only precedence, allowWrites, exact operation permission, validation and re-read, preview, --execute with exact --confirm, then durable redacted intent before one send.
-Deletes also require file-profile writes.allowDeletes and exact --confirm-delete.
+The API account's tenant roles decide access, and profile settings only restrict, as described in [the configuration guide](configuration.md#reads-writes-and-secrets).
+Writes require BEYONDTRUST_AXI_READ_ONLY not to be true, no profile restriction against the operation, validation and re-read, preview, --execute with exact --confirm, then durable redacted intent before one send.
+Deletes also require that no delete restriction applies and exact --confirm-delete.
+An HTTP 401 or 403 answer to a write is a definite refusal and reports the API's reason, while a lost answer stays OUTCOME_UNKNOWN.
+Under Artium, absent settings keep writes, deletes and downloads off.
 Explicit IDs have no maximum because the vendor schema sets none, and bulk filters have no maximum either. Bulk filters count matches with GET /v3/Computers, preview count and first 20 hosts, and bind count into confirmation.
 Bulk previews warn that the server re-applies filters at execution; an unfiltered all-computers selection is refused.
 Inputs cap at 10 MiB with SHA-256 bound into confirmation.

@@ -59,12 +59,12 @@ test.each(cases)("previews and sends $command with the documented $method $path 
   expect(cloud.calls.at(-1)!.options.body === undefined ? undefined : JSON.parse(cloud.calls.at(-1)!.options.body!.toString())).toEqual(c.body);
 });
 
-test.each(["forced", "operation", "disabled", "env"])("denies %s identity writes before authentication", async (gate) => {
+test.each(["forced", "operation", "disabled", "hosted-env"])("denies %s identity writes before authentication", async (gate) => {
   const f = fixture("user.enable");
   if (gate === "forced") f.env.BEYONDTRUST_AXI_READ_ONLY = "true";
   if (gate === "operation") f.profile.profiles.example.writes.operations = ["user.enable.extra"];
   if (gate === "disabled") f.profile.profiles.example.writes.allowWrites = false;
-  if (gate === "env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret" });
+  if (gate === "hosted-env") Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "example", BEYONDTRUST_AXI_CLIENT_SECRET: "example-secret", BEYONDTRUST_AXI_WRITE_LOG: "/state/writes.log" });
   f.save();
   const cloud = fakeCloud();
   expect((await f.run(["user", "enable", id], {}, cloud)).data).toMatchObject({ error: { code: "WRITES_DISABLED" }, help: [expect.stringContaining("\"user.enable\"")] });

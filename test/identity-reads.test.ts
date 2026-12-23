@@ -177,13 +177,49 @@ test("SCIM all caps rows and resumes at the next start index", async () => {
   expect(next.calls[1]!.url.searchParams.get("startIndex")).toBe("1001");
 });
 
-test("SCIM passwords never appear in list or detail output", async () => {
+const hint = (result: { data: Record<string, unknown> }) => ((result.data.help as string[] | undefined) ?? []).filter((line) => line.includes("showSecrets"));
+
+test("SCIM passwords are hidden by default with one hint naming the setting that shows them", async () => {
   const f = fixture();
   const user = { id, password: "synthetic-response-password" };
-  const list = await f.run(["scim", "user", "list", "--full"], {}, fakeCloud(response(token), response(scim([user]))));
+  const list = await f.run(["scim", "user", "list", "--full"], {}, fakeCloud(response(token), response(scim([user, { ...user, id: "00000000-0000-0000-0000-000000000002" }]))));
   const detail = await f.run(["scim", "user", "show", "--id", id, "--full"], {}, fakeCloud(response(token), response(user)));
-  expect(list.data.data).toEqual([{ id }]);
-  expect(detail.data.data).toEqual({ id });
+  expect(list.data.data).toEqual([{ id, password: "***redacted***" }, { id: "00000000-0000-0000-0000-000000000002", password: "***redacted***" }]);
+  expect(detail.data.data).toEqual({ id, password: "***redacted***" });
+  for (const result of [list, detail]) {
+    expect(result.output).not.toContain("synthetic-response-password");
+    expect(hint(result)).toEqual([expect.stringMatching(/showSecrets: true .*BEYONDTRUST_AXI_SHOW_SECRETS=true/)]);
+  }
+  const plain = await f.run(["scim", "user", "show", "--id", id], {}, fakeCloud(response(token), response({ id, password: null })));
+  expect(plain.data.data).toEqual({ id, password: null });
+  expect(hint(plain)).toEqual([]);
+});
+
+test.each([["file profile"], ["environment profile"]])("a %s that shows secrets returns vendor passwords but never the tool's own credential", async (kind) => {
+  const f = fixture();
+  if (kind === "file profile") { f.profile.profiles.example.showSecrets = true; f.save(); }
+  else Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "synthetic-client", BEYONDTRUST_AXI_CLIENT_SECRET: "synthetic-secret-sentinel", BEYONDTRUST_AXI_SHOW_SECRETS: "true" });
+  const user = { id, password: "synthetic-response-password", userName: `synthetic-secret-sentinel ${token.access_token}` };
+  const result = await f.run(["scim", "user", "show", "--id", id, "--full"], {}, fakeCloud(response(token), response(user)));
+  expect(result.data.data).toEqual({ id, password: "synthetic-response-password", userName: "***redacted*** ***redacted***" });
+  expect(hint(result)).toEqual([]);
+  expect(result.output).not.toMatch(/synthetic-secret-sentinel|synthetic-access-token/);
+});
+
+test("hosted runs without a showSecrets setting keep vendor secrets hidden", async () => {
+  const f = fixture();
+  f.env.BEYONDTRUST_AXI_WRITE_LOG = `${f.directory}/writes.log`;
+  const result = await f.run(["scim", "user", "show", "--id", id], {}, fakeCloud(response(token), response({ id, password: "synthetic-response-password" })));
+  expect(result.data.data).toEqual({ id, password: "***redacted***" });
+  expect(result.output).not.toContain("synthetic-response-password");
+});
+
+test.each(["maybe", ""])("an invalid show-secrets value %j fails closed before network access", async (value) => {
+  const f = fixture();
+  Object.assign(f.env, { BEYONDTRUST_AXI_HOST: "example.pm.beyondtrustcloud.com", BEYONDTRUST_AXI_CLIENT_ID: "synthetic-client", BEYONDTRUST_AXI_CLIENT_SECRET: "synthetic-env-secret", BEYONDTRUST_AXI_SHOW_SECRETS: value });
+  const cloud = fakeCloud();
+  expect((await f.run(["scim", "user", "show", "--id", id], {}, cloud)).data).toMatchObject({ error: { code: "CONFIG_INVALID" } });
+  expect(cloud.calls).toHaveLength(0);
 });
 
 test.each([
@@ -212,11 +248,11 @@ test.each([
   expect(result.data).toMatchObject({ error: { code: "API_RESPONSE_INVALID" } });
 });
 
-test.each([["list"], ["show", "--id", "00000000-0000-0000-0000-000000000001"]])("scim user %s does not offer the removed password column", async (action, ...rest) => {
+test("scim user show offers the password column, which stays hidden by default", async () => {
   const f = fixture();
-  const help = await f.run(["scim", "user", action, "--help"], {}, fakeCloud());
-  expect(help.data.fields).not.toContain("password");
-  const result = await f.run(["scim", "user", action, ...rest, "--fields", "password"], {}, fakeCloud());
-  expect(result.code).toBe(2);
-  expect(result.data).toMatchObject({ error: { message: expect.stringMatching(/^Unknown field "password"/) } });
+  const help = await f.run(["scim", "user", "show", "--help"], {}, fakeCloud());
+  expect(help.data.fields).toContain("password");
+  const result = await f.run(["scim", "user", "show", "--id", id, "--fields", "password"], {}, fakeCloud(response(token), response({ id, password: "synthetic-response-password" })));
+  expect(result.code).toBe(0);
+  expect(result.data.data).toEqual({ password: "***redacted***" });
 });
