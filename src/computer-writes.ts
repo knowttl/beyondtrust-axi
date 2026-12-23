@@ -51,7 +51,7 @@ export function prepareComputerSelection(inputIds: string[], flags: Map<string, 
   const filtered = filterFlags.size > 0;
   if ([...filterFlags.values()].some((value) => !value.trim())) invalid("Filter values must not be blank");
   if (filtered && (!allowFilters || ids.length)) invalid("Filters are not supported here or cannot be combined with IDs");
-  if (!filtered && (!ids.length || ids.length > (single ? 1 : 20) || new Set(ids).size !== ids.length || ids.some((id) => !uuid.safeParse(id).success))) invalid(single ? "Provide exactly one computer UUID" : "Provide 1 to 20 distinct computer UUIDs or a supported filter selection");
+  if (!filtered && (!ids.length || (single && ids.length > 1) || new Set(ids).size !== ids.length || ids.some((id) => !uuid.safeParse(id).success))) invalid(single ? "Provide exactly one computer UUID" : "Provide distinct computer UUIDs or a supported filter selection");
   const query = filtered ? prepareResourceRead("computer list", filterFlags, definition)!.query : undefined;
   const filter: Record<string, unknown> = {};
   if (query) for (const parameter of definition.filters) {
