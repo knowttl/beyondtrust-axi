@@ -32,4 +32,4 @@ Keep process notes out of git and never hand-edit generated docs or changelogs.
 Use conventional commits and describe the problem, consequence, fix, scope and checks in the PR.
 The maintainer's merge gate runs test:selective and an independent pull-request review before merge.
 Release-please is the only workflow, and publication requires the owner's npm reservation and trusted publisher setup.
-Publication builds and verifies a tarball, then uses npm OIDC with provenance and no publishing token.
+Publication only builds and packs a tarball, relying on the merge gate for checks, then publishes with npm OIDC provenance and no publishing token.
