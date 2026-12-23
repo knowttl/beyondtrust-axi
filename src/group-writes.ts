@@ -28,7 +28,7 @@ export function prepareGroupWrite(command: string, inputIds: string[], flags: Ma
   const membership = command === "group add-computers" || command === "group remove-computers";
   const remove = command === "group remove-computers";
   const groupIds = create || remove ? [] : membership ? ids.slice(0, 1) : ids;
-  if (groupIds.some((id) => !uuid.safeParse(id).success) || new Set(groupIds).size !== groupIds.length || groupIds.length > 20) invalid("Provide 1 to 20 distinct group UUIDs");
+  if (groupIds.some((id) => !uuid.safeParse(id).success) || new Set(groupIds).size !== groupIds.length) invalid("Provide distinct group UUIDs");
   if (create ? ids.length !== 0 : !remove && (!groupIds.length || (routes.length === 1 && groupIds.length !== 1))) invalid("Invalid number of group UUIDs");
   const selection = membership ? prepareComputerSelection(remove ? ids : ids.slice(1), flags) : undefined;
   const name = flags.get("--name");

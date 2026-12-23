@@ -2,7 +2,7 @@ import { AxiError, runAxiCli } from "axi-sdk-js";
 import { encode } from "@toon-format/toon";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { catalogue, DESCRIPTION, help, resourceReads } from "./catalogue.js";
+import { catalogue, commandEffect, DESCRIPTION, help, resourceReads } from "./catalogue.js";
 import { credentialStore, type CredentialContext } from "./profiles.js";
 import { readClient, type TransportOptions } from "./transport.js";
 import { z } from "zod";
@@ -74,7 +74,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
       flags.set(flag, value!);
     }
   }
-  if (flags.has("--help")) return { command: name, ...entry };
+  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...entry };
   const download = downloadTemplate ? prepareDownload(downloadTemplate, downloadId, flags.get("--out")) : undefined;
   const resourceRead = prepareResourceRead(name, flags, definition, type, usage);
   const write = prepareDelete(name, writeIds, flags) ?? prepareComputerWrite(name, writeIds, flags) ?? prepareGroupWrite(name, writeIds, flags) ?? preparePolicyWrite(name, writeIds, flags) ?? prepareIdentityWrite(name, writeIds, flags, store.redactor) ?? prepareJitWrite(name, writeIds, flags, store.redactor);
@@ -100,7 +100,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     requireWritePermission(profile, forcedReadOnly, write.operation);
     if (deletes[name]) requireDeletePermission(profile);
     if (name === "policy delete" && flags.has("--force")) requireWritePermission(profile, forcedReadOnly, "policy.delete.force");
-    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, true);
+    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length);
     result = await coordinateWrite({ operation: write.operation, execute: flags.has("--execute"), confirm: flags.get("--confirm"), confirmDelete: flags.get("--confirm-delete"), statePath: store.statePath(), redactor: store.redactor, prepare: () => write.prepare(client), send: client.write });
   }
   else if (download) {

@@ -1,0 +1,376 @@
+{
+  "commands": [
+    {
+      "command": "computer delete",
+      "effect": "write"
+    },
+    {
+      "command": "computer deactivate",
+      "effect": "write"
+    },
+    {
+      "command": "group delete",
+      "effect": "write"
+    },
+    {
+      "command": "domain delete",
+      "effect": "write"
+    },
+    {
+      "command": "policy delete",
+      "effect": "write"
+    },
+    {
+      "command": "policy discard-draft",
+      "effect": "write"
+    },
+    {
+      "command": "policy app remove",
+      "effect": "write"
+    },
+    {
+      "command": "admin-request create",
+      "effect": "write"
+    },
+    {
+      "command": "admin-request decide",
+      "effect": "write"
+    },
+    {
+      "command": "auth-request notify",
+      "effect": "write"
+    },
+    {
+      "command": "app-switcher connect",
+      "effect": "write"
+    },
+    {
+      "command": "user create",
+      "effect": "write"
+    },
+    {
+      "command": "user update",
+      "effect": "write"
+    },
+    {
+      "command": "user preferences set",
+      "effect": "write"
+    },
+    {
+      "command": "user assign-roles",
+      "effect": "write"
+    },
+    {
+      "command": "user disable",
+      "effect": "write"
+    },
+    {
+      "command": "user enable",
+      "effect": "write"
+    },
+    {
+      "command": "user resend-invite",
+      "effect": "write"
+    },
+    {
+      "command": "domain create",
+      "effect": "write"
+    },
+    {
+      "command": "domain update",
+      "effect": "write"
+    },
+    {
+      "command": "scim user create",
+      "effect": "write"
+    },
+    {
+      "command": "scim user replace",
+      "effect": "write"
+    },
+    {
+      "command": "scim user patch",
+      "effect": "write"
+    },
+    {
+      "command": "policy create",
+      "effect": "write"
+    },
+    {
+      "command": "policy update",
+      "effect": "write"
+    },
+    {
+      "command": "policy upload",
+      "effect": "write"
+    },
+    {
+      "command": "policy auto-assign",
+      "effect": "write"
+    },
+    {
+      "command": "policy app add",
+      "effect": "write"
+    },
+    {
+      "command": "home",
+      "effect": "read"
+    },
+    {
+      "command": "setup hooks",
+      "effect": "local"
+    },
+    {
+      "command": "auth status",
+      "effect": "local"
+    },
+    {
+      "command": "profile list",
+      "effect": "local"
+    },
+    {
+      "command": "config path",
+      "effect": "local"
+    },
+    {
+      "command": "doctor",
+      "effect": "read"
+    },
+    {
+      "command": "about",
+      "effect": "read"
+    },
+    {
+      "command": "task status",
+      "effect": "read"
+    },
+    {
+      "command": "computer authorise",
+      "effect": "write"
+    },
+    {
+      "command": "computer reject",
+      "effect": "write"
+    },
+    {
+      "command": "computer archive",
+      "effect": "write"
+    },
+    {
+      "command": "computer unarchive",
+      "effect": "write"
+    },
+    {
+      "command": "computer logs request",
+      "effect": "write"
+    },
+    {
+      "command": "computer details request",
+      "effect": "write"
+    },
+    {
+      "command": "computer log download",
+      "effect": "read"
+    },
+    {
+      "command": "policy download",
+      "effect": "read"
+    },
+    {
+      "command": "policy revision download",
+      "effect": "read"
+    },
+    {
+      "command": "api-definition download",
+      "effect": "read"
+    },
+    {
+      "command": "group create",
+      "effect": "write"
+    },
+    {
+      "command": "group update",
+      "effect": "write"
+    },
+    {
+      "command": "group set-default",
+      "effect": "write"
+    },
+    {
+      "command": "group assign-policy",
+      "effect": "write"
+    },
+    {
+      "command": "group clear-policy",
+      "effect": "write"
+    },
+    {
+      "command": "group add-computers",
+      "effect": "write"
+    },
+    {
+      "command": "group import-computers",
+      "effect": "write"
+    },
+    {
+      "command": "group remove-computers",
+      "effect": "write"
+    },
+    {
+      "command": "computer list",
+      "effect": "read"
+    },
+    {
+      "command": "computer view",
+      "effect": "read"
+    },
+    {
+      "command": "computer command-log",
+      "effect": "read"
+    },
+    {
+      "command": "computer logs",
+      "effect": "read"
+    },
+    {
+      "command": "group list",
+      "effect": "read"
+    },
+    {
+      "command": "group view",
+      "effect": "read"
+    },
+    {
+      "command": "policy list",
+      "effect": "read"
+    },
+    {
+      "command": "policy view",
+      "effect": "read"
+    },
+    {
+      "command": "policy revisions",
+      "effect": "read"
+    },
+    {
+      "command": "policy assigned-groups",
+      "effect": "read"
+    },
+    {
+      "command": "policy windows-application-groups",
+      "effect": "read"
+    },
+    {
+      "command": "policy macos-application-groups",
+      "effect": "read"
+    },
+    {
+      "command": "user list",
+      "effect": "read"
+    },
+    {
+      "command": "user show",
+      "effect": "read"
+    },
+    {
+      "command": "role list",
+      "effect": "read"
+    },
+    {
+      "command": "role show",
+      "effect": "read"
+    },
+    {
+      "command": "global-role list",
+      "effect": "read"
+    },
+    {
+      "command": "global-role show",
+      "effect": "read"
+    },
+    {
+      "command": "domain list",
+      "effect": "read"
+    },
+    {
+      "command": "domain show",
+      "effect": "read"
+    },
+    {
+      "command": "api-account list",
+      "effect": "read"
+    },
+    {
+      "command": "auth-provider show",
+      "effect": "read"
+    },
+    {
+      "command": "scim resource-types",
+      "effect": "read"
+    },
+    {
+      "command": "scim schemas",
+      "effect": "read"
+    },
+    {
+      "command": "scim config",
+      "effect": "read"
+    },
+    {
+      "command": "scim role list",
+      "effect": "read"
+    },
+    {
+      "command": "scim user list",
+      "effect": "read"
+    },
+    {
+      "command": "scim user show",
+      "effect": "read"
+    },
+    {
+      "command": "event list",
+      "effect": "read"
+    },
+    {
+      "command": "event search",
+      "effect": "read"
+    },
+    {
+      "command": "audit activity list",
+      "effect": "read"
+    },
+    {
+      "command": "audit activity show",
+      "effect": "read"
+    },
+    {
+      "command": "audit activity details",
+      "effect": "read"
+    },
+    {
+      "command": "audit auth-request list",
+      "effect": "read"
+    },
+    {
+      "command": "audit auth-request show",
+      "effect": "read"
+    },
+    {
+      "command": "admin-request list",
+      "effect": "read"
+    },
+    {
+      "command": "admin-request show",
+      "effect": "read"
+    },
+    {
+      "command": "auth-request list",
+      "effect": "read"
+    },
+    {
+      "command": "auth-request show",
+      "effect": "read"
+    }
+  ]
+}
