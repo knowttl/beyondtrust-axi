@@ -32,4 +32,10 @@ Keep process notes out of git and never hand-edit generated docs or changelogs.
 Use conventional commits and describe the problem, consequence, fix, scope and checks in the PR.
 The maintainer's merge gate runs test:selective and an independent pull-request review before merge.
 Release-please is the only workflow, and publication requires the owner's npm reservation and trusted publisher setup.
-Publication only builds and packs a tarball, relying on the merge gate for checks, then publishes with npm OIDC provenance and no publishing token.
+A release is published only after `corepack pnpm run test:selective` passes on the release tag in the same workflow run.
+Its `verify` job checks out the tag with read-only repository access and runs the full suite, and the `publish` job needs it to succeed.
+Publication then builds and packs a tarball from the same tag and publishes it with npm OIDC provenance and no publishing token.
+Pull requests and ordinary pushes run no hosted checks.
+If `verify` fails, nothing is published, and the release tag and GitHub release stay without an npm package.
+For a runner or network fault, re-run the failed jobs of that workflow run, which repeats `verify` and then `publish`.
+For a real defect, fix it on `main` and merge the next release-please pull request, which verifies and publishes the next version.
