@@ -31,6 +31,7 @@ POSIX config and write input files cannot be group/other writable; secret files 
 On Windows, auth status and write input reads require a protected DACL granting FullControl only to the current user, SYSTEM and Administrators.
 Discovery does not resolve secret files; auth status validates them locally and never exchanges a token.
 Secret files strip a BOM and trailing whitespace; secrets and their escaped/encoded forms are redacted before output truncation.
+Percent escapes of a secret are matched with their hex digits in any case, and a secret of at least 8 characters is also hidden in base64 and base64url form, plain, percent-encoded or JSON-escaped.
 
 | Variable | Purpose | Default |
 |---|---|---|
