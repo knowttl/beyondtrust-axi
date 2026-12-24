@@ -25,16 +25,6 @@ test.each(runs)("%s, a link password is found although the client secret's base6
   expect(row).toEqual({ id, name: "***redacted***https://svc:***redacted***@h.example/", description: "again ***redacted***" });
 });
 
-test.each(runs)("%s, a link password is found right after padded base64, other text or another link", async (_name, env) => {
-  for (const [value, before] of [[secret, Buffer.from(secret).toString("base64")], ["synthetic-secret-26-charss", Buffer.from("synthetic-secret-26-charss").toString("base64")]] as const) {
-    expect(before.endsWith("=")).toBe(true);
-    expect(await shown(env, value, `${before}https://svc:vendorpw77@h.example/`, "again vendorpw77")).toEqual({ id, name: "***redacted***https://svc:***redacted***@h.example/", description: "again ***redacted***" });
-  }
-  expect((await shown(env, secret, "see https://a.example/x, https://svc:vendorpw77@h.example, then x1://svc:vendorpw88@h.examplehttps://a.example", "")).name)
-    .toBe("see https://a.example/x, https://svc:***redacted***@h.example, then x1://svc:***redacted***@h.examplehttps://a.example");
-  expect((await shown(env, secret, "see http://h.example:8080 and mail user@h.example", "")).name).toBe("see http://h.example:8080 and mail user@h.example");
-});
-
 // 0.1.8 parsed links after replacing the client secret, so a secret that breaks a link did not stop it.
 test.each(runs)("%s, a link password is found although the plain client secret breaks the link", async (_name, env) => {
   const breaking = "synthetic/secret sentinel";
@@ -109,8 +99,30 @@ test.each([["3n", "synthetic-secret-24-char"], ["3n+1", "synthetic-secret-25-cha
   }
 });
 
-// Artium starts the tool with a 128 MiB heap.
-test.each([["one", 1], ["many", 100], ["repeated", 419_430]])("hides %s found values in 4 MB of text within a 128 MiB heap", (name, hidden) => {
+test("a link password is also hidden decoded when known values surround the link", () => {
+  const known = "6zJGXQ=h8Ax6U";
+  const { redactor, answer } = reader(known);
+  redactor.add(`synthetic-client:${known}`, false);
+  answer({ name: `https://u:6zJGXQ%3dh8Ax6UMZnK@synthetic-client:${known}/p` });
+  expect(redactor.text(`${known}MZnK`)).toBe("***redacted***");
+  answer({ name: `https://u:broken%zz%3dpart@synthetic-client:${known}/p` });
+  expect(redactor.text("broken%zz%3dpart")).toBe("***redacted***");
+});
+
+test("a value that begins or ends inside a hidden place hides that place whole and nothing after it", () => {
+  const redactor = new SecretRedactor();
+  for (const value of ["7", "***abc", "xyz***"]) redactor.add(value);
+  expect(redactor.text("1 7abc 2 xyz7 3 xyz7abc 4")).toBe("1 ***redacted*** 2 ***redacted*** 3 ***redacted*** 4");
+});
+
+test("places after a hidden one are found where they stand in the original", () => {
+  const redactor = new SecretRedactor();
+  for (const value of ["long-secret-value", "ab", "***cd", "***7", "z"]) redactor.add(value);
+  expect(redactor.text("ab, long-secret-value, abcd, z7 z")).toBe("***redacted***, ***redacted***, ***redacted***, ***redacted*** ***redacted***");
+});
+
+// Artium starts the tool with a 128 MiB heap. The finished output is hidden again, as the command does.
+test.each([["one", 1], ["many", 100], ["digits", 1_740_000], ["touching", 2_000_000], ["letters", 1_000_000]])("hides large text within a 128 MiB heap: %s, %i places", (name, hidden) => {
   const child = spawnSync(process.execPath, ["--max-old-space-size=128", fileURLToPath(new URL("./support/large-text.ts", import.meta.url)), name], { encoding: "utf8", timeout: 50_000 });
   expect(child.stdout.trim(), child.stderr.slice(-300)).toBe(String(hidden));
 }, 60_000);

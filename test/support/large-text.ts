@@ -12,6 +12,12 @@ const texts: Record<string, () => string> = {
     for (const value of values) redactor.addFromAnswer(value);
     return values.map((value) => value + filler(41_943)).join("");
   },
-  repeated: () => { redactor.addLinkPassword("https://svc:7@h.example/"); return "id: 1712,\n".repeat(419_430); },
+  digits: () => { redactor.addLinkPassword("https://svc:0@h.example/"); return "00000000-0000-4000-8000-000000000001 ".repeat(60_000); },
+  touching: () => { redactor.addLinkPassword("https://svc:1@h.example/"); return "1".repeat(2_000_000); },
+  letters: () => { redactor.addLinkPassword("https://svc:e@h.example/"); return "e".repeat(1_000_000); },
 };
-console.log(redactor.text(texts[process.argv[2]!]!()).split("***redacted***").length - 1);
+let output = redactor.text(texts[process.argv[2]!]!());
+output = redactor.text(output);
+let places = 0;
+for (let at = output.indexOf("***redacted***"); at !== -1; at = output.indexOf("***redacted***", at + 14)) places++;
+console.log(places);

@@ -53,81 +53,108 @@ function directForms(secret: string): string[] {
 }
 
 const PLACEHOLDER = "***redacted***";
-// Start and end of each range, one after the other, because a large output can hold very many of them.
-type Ranges = number[];
-
-// Replaces ranges once, taking overlapping ones as one.
-function replaceRanges(text: string, ranges: Ranges, placeholder: (part: string) => string): string {
-  if (!ranges.length) return text;
-  // One number per range sorts by start, then by the longer range first.
-  const size = text.length + 1, sorted = new Float64Array(ranges.length / 2);
-  for (let index = 0; index < sorted.length; index++) sorted[index] = ranges[2 * index]! * size + text.length - ranges[2 * index + 1]!;
-  sorted.sort();
-  const parts: string[] = [];
-  let from = 0, start = -1, end = 0;
-  const close = () => { if (start >= 0) { parts.push(text.slice(from, start), placeholder(text.slice(start, end))); from = end; } };
-  for (const packed of sorted) {
-    const next = Math.floor(packed / size), stop = text.length - packed % size;
-    if (start < 0 || next >= end) { close(); start = next; end = stop; }
-    else end = Math.max(end, stop);
-  }
-  close();
-  parts.push(text.slice(from));
-  return parts.join("");
+type Find = (from: number) => number;
+// Like 0.1.8, hides a short value inside a placeholder too. In a long text that hides
+// nothing more and multiplies the text until a small heap is full, so there it is skipped.
+function outsidePlaceholders(text: string, value: string, find: Find): Find {
+  if (text.length <= 1_000_000 || !PLACEHOLDER.includes(value)) return find;
+  return (from) => {
+    let at = find(from);
+    while (at !== -1 && text.slice(Math.max(0, at + value.length - PLACEHOLDER.length), at + PLACEHOLDER.length).includes(PLACEHOLDER)) at = find(at + 1);
+    return at;
+  };
 }
 
-// A text while 0.1.8's replacement is replayed on it. Its runs name the original
-// text behind it, as four numbers each: start in this text, start and end in the
-// original, and 1 when the run stands for a hidden value as a whole.
-type Replay = { text: string; runs: number[] };
-const unchanged = (text: string): Replay => ({ text, runs: [0, 0, text.length, 0] });
-function replay(view: Replay, values: readonly string[], ranges: Ranges): Replay {
+// Large lists stay outside the JavaScript heap. Short ones are plain arrays, which are cheaper to make.
+type Numbers = number[] | Uint8Array | Uint32Array;
+const numbers = (size: number, Large: typeof Uint8Array | typeof Uint32Array): Numbers => size < 4096 ? new Array<number>(size).fill(0) : new Large(size);
+
+// The hidden ranges of a text. One mark per character tells where a range starts (1)
+// and goes on (2), so overlapping ranges become one and their number takes no memory.
+class Hidden {
+  private marks: Numbers | undefined;
+  private readonly text: string;
+  constructor(text: string) { this.text = text; }
+
+  add(start: number, end: number): void {
+    this.marks ??= numbers(this.text.length, Uint8Array);
+    this.marks[start] ||= 1;
+    this.marks.fill(2, start + 1, end);
+  }
+
+  /** Returns the text before, between and after the ranges. */
+  shown(hidden?: string[]): string[] {
+    const { text, marks } = this, parts: string[] = [];
+    if (!marks) return [text];
+    let at = 0;
+    for (;;) {
+      const from = at;
+      while (at < text.length && !marks[at]) at++;
+      parts.push(text.slice(from, at));
+      if (at === text.length) break;
+      const start = at++;
+      while (at < text.length && marks[at] === 2) at++;
+      hidden?.push(text.slice(start, at));
+    }
+    return parts;
+  }
+}
+
+// A text while 0.1.8's replacement is replayed on it. Its runs are the hidden places,
+// as four numbers each: start and end in this text, start and end in the original.
+// The text between two runs is unchanged.
+type Replay = { text: string; runs: Numbers; count: number; used: readonly string[] };
+const unchanged = (text: string): Replay => ({ text, runs: [], count: 0, used: [] });
+function replay(view: Replay, values: readonly string[], hidden?: Hidden): Replay {
   for (const value of values) {
-    let at = view.text.indexOf(value);
-    if (at === -1) continue;
-    const { text, runs } = view, next: number[] = [];
-    let run = 0, from = 0, length = 0;
-    const move = (end: number, hide: boolean) => {
-      let first = -1, last = 0;
-      while (from < end) {
-        const stop = runs[run + 4] ?? text.length, till = Math.min(stop, end), whole = runs[run + 3]!;
-        const start = whole ? runs[run + 1]! : runs[run + 1]! + from - runs[run]!;
-        last = whole ? runs[run + 2]! : start + till - from;
-        if (first < 0) first = start;
-        if (!hide) { next.push(length, start, last, whole); length += till - from; }
-        from = till;
-        if (from === stop) run += 4;
-      }
-      if (hide) { next.push(length, first, last, 1); length += PLACEHOLDER.length; ranges.push(first, last); }
+    const { text, runs, count: size, used } = view, find = outsidePlaceholders(text, value, (from) => text.indexOf(value, from));
+    let hits = 0;
+    for (let at = find(0); at !== -1; at = find(at + value.length)) hits++;
+    if (!hits) continue;
+    // Each hit adds its own run and can cut an earlier one in two.
+    const next = numbers(size + 8 * hits, Uint32Array), parts: string[] = [];
+    let count = 0, run = 0, from = 0, length = 0;
+    const push = (characters: number, start: number, end: number) => {
+      next[count++] = length; next[count++] = length += characters; next[count++] = start; next[count++] = end;
     };
-    for (; at !== -1; at = text.indexOf(value, from)) { move(at, false); move(at + value.length, true); }
-    move(text.length, false);
-    view = { text: text.replaceAll(value, () => PLACEHOLDER), runs: next };
+    // The original place of unhidden text after the runs passed so far.
+    const original = (at: number) => run ? at - runs[run - 3]! + runs[run - 1]! : at;
+    const keep = (end: number) => {
+      parts.push(text.slice(from, end));
+      for (; run < size && runs[run]! < end; run += 4) {
+        // A run cut by an earlier hit may start before this place, which only its end decides.
+        const start = runs[run]!, stop = Math.min(runs[run + 1]!, end);
+        length += start - from;
+        push(stop - start, runs[run + 2]!, runs[run + 3]!);
+        from = stop;
+        if (stop < runs[run + 1]!) return;
+      }
+      length += end - from;
+      from = end;
+    };
+    for (let at = find(0); at !== -1; at = find(from)) {
+      keep(at);
+      const start = run < size && runs[run]! <= at ? runs[run + 2]! : original(at);
+      from = at + value.length;
+      while (run < size && runs[run + 1]! <= from) run += 4;
+      const end = run < size && runs[run]! < from ? runs[run + 3]! : original(from);
+      push(PLACEHOLDER.length, start, end);
+      hidden?.add(start, end);
+    }
+    keep(text.length);
+    view = { text: parts.join(PLACEHOLDER), runs: next, count, used: [...used, value] };
   }
   return view;
 }
 const longestFirst = (values: Iterable<string>) => [...values].sort((a, b) => b.length - a.length);
 
+function withDecoded(password: string): string[] {
+  try { return [password, decodeURIComponent(password)]; } catch { return [password]; }
+}
 function linkPasswords(value: string): string[] {
   const url = value.startsWith("//") ? `https:${value}` : value;
   const password = URL.canParse(url) ? new URL(url).password : "";
-  if (!password) return [];
-  try { return [password, decodeURIComponent(password)]; } catch { return [password]; }
-}
-
-// Also reads each link inside a text, from its scheme to the next space or link.
-function linkPasswordsWithin(text: string): string[] {
-  const found = linkPasswords(text);
-  for (let mark = text.indexOf("://"), last = 0; mark !== -1;) {
-    let start = mark;
-    while (start > last && /[a-z0-9+.-]/i.test(text[start - 1]!)) start--;
-    last = mark + 3;
-    const next = text.indexOf("://", last);
-    const link = text.slice(start, next === -1 ? undefined : next).replace(/^[^a-z]+/i, "").split(/\s/, 1)[0]!;
-    if (link.includes("@")) found.push(...linkPasswords(link));
-    mark = next;
-  }
-  return found;
+  return password ? withDecoded(password) : [];
 }
 
 /**
@@ -168,7 +195,7 @@ export class SecretRedactor {
     if (this.earlier.size !== this.known.at(-1)!.length) this.known.push(longestFirst(this.earlier));
     this.knownForms = new Map(this.forms);
   }
-  private asKnown(value: string): string { return replay(unchanged(value), this.known.at(-1)!, []).text; }
+  private asKnown(value: string): string { return replay(unchanged(value), this.known.at(-1)!).text; }
 
   /** Registers a vendor secret as sent and as 0.1.8 read it. */
   addFromAnswer(value: string): void {
@@ -177,12 +204,13 @@ export class SecretRedactor {
     this.addEarlier(this.asKnown(value));
   }
 
-  /** Registers the password of every link, whether it parses as sent, only as 0.1.8 read it, or only without every known value. */
+  /** Registers the password of a link, whether it parses as sent, only as 0.1.8 read it, or only without every known value. */
   addLinkPassword(value: string): boolean {
+    if (!value.includes("@")) return false;
     const hidden: string[] = [];
-    const masked = replaceRanges(value, this.search(value, this.knownForms), (part) => `***${hidden.push(part) - 1}***`);
-    const restored = linkPasswordsWithin(masked).map((password) => password.replace(/\*\*\*(\d+)\*\*\*/g, (token, index) => hidden[Number(index)] ?? token));
-    const sent = [...linkPasswordsWithin(value), ...restored], read = linkPasswords(this.asKnown(value));
+    const masked = this.search(value, this.knownForms).shown(hidden).map((part, index) => index ? `***${index - 1}***${part}` : part).join("");
+    const restored = linkPasswords(masked).flatMap((password) => withDecoded(password.replace(/\*\*\*(\d+)\*\*\*/g, (token, index) => hidden[Number(index)] ?? token)));
+    const sent = [...linkPasswords(value), ...restored], read = linkPasswords(this.asKnown(value));
     for (const password of sent) this.add(password, false);
     for (const password of read) {
       this.addEarlier(password);
@@ -191,30 +219,30 @@ export class SecretRedactor {
     return sent.length > 0 || read.length > 0;
   }
 
-  private search(text: string, forms: ReadonlyMap<string, boolean>): Ranges {
-    const ranges: Ranges = [];
+  private search(text: string, forms: ReadonlyMap<string, boolean>): Hidden {
+    const hidden = new Hidden(text);
     for (const [form, open] of forms) {
-      const wanted = compileForm(form);
-      for (let at = indexOfForm(text, wanted, 0); at !== -1; at = indexOfForm(text, wanted, at + 1)) {
+      const wanted = compileForm(form), find = outsidePlaceholders(text, form, (from) => indexOfForm(text, wanted, from));
+      for (let at = find(0); at !== -1; at = find(at + 1)) {
         base64End.lastIndex = at + form.length;
-        ranges.push(at, open && base64End.test(text) ? base64End.lastIndex : at + form.length);
+        hidden.add(at, open && base64End.test(text) ? base64End.lastIndex : at + form.length);
       }
     }
-    return ranges;
+    return hidden;
   }
 
   text(value: string): string {
-    const ranges = this.search(value, this.forms);
+    const hidden = this.search(value, this.forms);
     this.sorted ??= longestFirst(this.earlier);
     // 0.1.8 replaced the known values in the answer, then every value in each field and in the finished output.
     const seen = new Set<string>();
     for (const known of this.known) {
-      const answer = replay(unchanged(value), known, ranges);
-      if (seen.has(answer.text)) continue;
-      seen.add(answer.text);
-      replay(replay(answer, this.sorted, ranges), this.sorted, ranges);
+      const answer = replay(unchanged(value), known, hidden), used = JSON.stringify(answer.used);
+      if (seen.has(used)) continue;
+      seen.add(used);
+      replay(replay(answer, this.sorted, hidden), this.sorted, hidden);
     }
-    return replaceRanges(value, ranges, () => PLACEHOLDER);
+    return hidden.shown().join(PLACEHOLDER);
   }
 
   value(value: unknown): unknown {
