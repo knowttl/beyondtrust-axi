@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/knowttl/beyondtrust-axi/compare/v0.2.1...v0.2.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* hide the end of a base64 client secret and decoded link passwords ([44316ff](https://github.com/knowttl/beyondtrust-axi/commit/44316ff0438f4c82c25b3e90d296705e6b7d519a))
+* keep the 20 target limit and fixed refusal text in hosted runs ([#89](https://github.com/knowttl/beyondtrust-axi/issues/89)) ([44316ff](https://github.com/knowttl/beyondtrust-axi/commit/44316ff0438f4c82c25b3e90d296705e6b7d519a))
+
 ## [0.2.1](https://github.com/knowttl/beyondtrust-axi/compare/v0.2.0...v0.2.1) (2026-12-24)
 
 
