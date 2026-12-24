@@ -153,8 +153,10 @@ export const SECRETS_HIDDEN = "Secret values returned by the API are hidden. Set
 /** Hides vendor-returned credential values unless the profile shows them; the tool's own credential and tokens stay redacted either way. */
 export class VendorSecrets {
   hidden = false;
-  constructor(private readonly redactor: SecretRedactor, readonly show: boolean) {}
+  // A hosted run without showSecrets removes credential fields as before this setting existed, without the notice.
+  constructor(private readonly redactor: SecretRedactor, readonly show: boolean, readonly earlier = false) {}
   apply(value: unknown): unknown {
+    if (this.earlier) return withoutCredentials(value, this.redactor);
     if (this.show) return value;
     if (typeof value === "string") {
       const url = value.startsWith("//") ? `https:${value}` : value;
@@ -185,7 +187,7 @@ export class VendorSecrets {
 const cursorSchema = z.strictObject({ version: z.literal(1), binding: z.string(), page: z.number().int().min(1).max(2147483647), size: z.number().int().min(1).max(200), offset: z.number().int().nonnegative().max(2147483647), since: z.string().optional(), until: z.string().optional() });
 
 // Validation runs before credential resolution; cursors carry positions, a context digest and frozen event windows.
-export function prepareResourceRead(command: string, flags: Map<string, string>, definition?: ReturnType<typeof resourceReadDefinition>, type?: "user" | "role", usage: (message: string) => never = invalid) {
+export function prepareResourceRead(command: string, flags: Map<string, string>, definition?: ReturnType<typeof resourceReadDefinition>, type?: "user" | "role", usage: (message: string) => never = invalid, hosted = false) {
   if (!definition) return undefined;
   const selectedPath = type && definition.variants ? definition.variants[type] : definition.path;
   const list = definition.list && !type;
@@ -201,11 +203,19 @@ export function prepareResourceRead(command: string, flags: Map<string, string>,
   const columns = rowColumns(selectedPath, list, definition.events, flags.has("--full"));
   const requested = flags.get("--fields");
   let selected: Set<string> | undefined;
+  // A hosted run without showSecrets keeps the earlier columns, which left out
+  // credential fields. The profile decides that later, so both refusals wait.
+  let fieldRefusal: { earlier?: string; current?: string } | undefined;
   if (requested !== undefined && requested !== "all") {
     const names = requested.split(",");
     if (!columns) usage(`--fields is not supported for ${command}: the export documents no row columns; omit --fields or use all`);
-    const unknown = names.find((name) => !columns.includes(name));
-    if (unknown !== undefined) usage(`Unknown field "${unknown}"; valid fields: ${columns.join(", ")}`);
+    const refusal = (valid: string[]) => {
+      const unknown = names.find((name) => !valid.includes(name));
+      return unknown === undefined ? undefined : `Unknown field "${unknown}"; valid fields: ${valid.join(", ")}`;
+    };
+    const current = refusal(columns), earlier = hosted ? refusal(columns.filter((key) => !credentialFields.has(key))) : current;
+    if (current !== undefined && earlier === current) usage(current);
+    if (earlier !== current) fieldRefusal = { earlier, current };
     selected = new Set(names);
   }
   const project = (row: unknown) => selected && row && typeof row === "object" ? Object.fromEntries(Object.entries(row).filter(([key]) => selected.has(key))) : row;
@@ -276,6 +286,7 @@ export function prepareResourceRead(command: string, flags: Map<string, string>,
   const path = selectedPath.replace(/\{[^}]+\}/, encodeURIComponent(id ?? "").replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`));
   return {
     query: new URLSearchParams(query),
+    fieldRefusal,
     fields: list ? ["data", "count", "total", "cursor", "help"] : ["data"],
     async run(client: { get: (path: string) => Promise<unknown> }, context: string, redactor: SecretRedactor, diagnostics?: ResponseDiagnostics, secrets = new VendorSecrets(redactor, false)) {
       const binding = createHash("sha256").update(JSON.stringify([context, command, path, query.toString()])).digest("hex");

@@ -206,11 +206,11 @@ test.each([["file profile"], ["environment profile"]])("a %s that shows secrets 
   expect(result.output).not.toMatch(/synthetic-secret-sentinel|synthetic-access-token/);
 });
 
-test("hosted runs without a showSecrets setting keep vendor secrets hidden", async () => {
+test("hosted runs without a showSecrets setting leave vendor secrets out, as 0.1.8 did", async () => {
   const f = fixture();
   f.env.BEYONDTRUST_AXI_WRITE_LOG = `${f.directory}/writes.log`;
   const result = await f.run(["scim", "user", "show", "--id", id], {}, fakeCloud(response(token), response({ id, password: "synthetic-response-password" })));
-  expect(result.data.data).toEqual({ id, password: "***redacted***" });
+  expect(result.data.data).toEqual({ id });
   expect(result.output).not.toContain("synthetic-response-password");
 });
 

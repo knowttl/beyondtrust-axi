@@ -257,7 +257,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         diagnostics?.validationFailed(parsed.error.issues);
         throw new AxiError("Invalid write response", "API_RESPONSE_INVALID");
       }
-      return redactor.value(secrets.apply(response.data ?? null));
+      return redactor.value(secrets.earlier && !path.startsWith("/scim/") ? response.data ?? null : secrets.apply(response.data ?? null));
     },
     download: (path: string, consume: (body: AsyncIterable<Uint8Array>) => Promise<void>) => get(path, consume) as Promise<string>,
   };

@@ -76,7 +76,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
   }
   if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...entry };
   const download = downloadTemplate ? prepareDownload(downloadTemplate, downloadId, flags.get("--out")) : undefined;
-  const resourceRead = prepareResourceRead(name, flags, definition, type, usage);
+  const resourceRead = prepareResourceRead(name, flags, definition, type, usage, store.hosted());
   const write = prepareDelete(name, writeIds, flags) ?? prepareComputerWrite(name, writeIds, flags) ?? prepareGroupWrite(name, writeIds, flags) ?? preparePolicyWrite(name, writeIds, flags) ?? prepareIdentityWrite(name, writeIds, flags, store.redactor) ?? prepareJitWrite(name, writeIds, flags, store.redactor);
   const available = name === "setup hooks" ? ["integrations", "help"] : name === "auth status" ? ["profile", "source", "host", "origin", "clientSecret", "readOnly", "showSecrets"]
     : name === "profile list" ? ["profiles", "count", "config"] : name === "config path" ? ["config", "state"]
@@ -102,7 +102,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     requireWritePermission(access, write.operation);
     if (deletes[name]) requireDeletePermission(access);
     if (name === "policy delete" && flags.has("--force")) requireWritePermission(access, "policy.delete.force");
-    secrets = new VendorSecrets(store.redactor, access.showSecrets);
+    secrets = new VendorSecrets(store.redactor, access.showSecrets, access.earlierSecrets);
     const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length, secrets);
     result = await coordinateWrite({ operation: write.operation, execute: flags.has("--execute"), confirm: flags.get("--confirm"), confirmDelete: flags.get("--confirm-delete"), statePath: store.statePath(), redactor: store.redactor, prepare: () => write.prepare(client), send: client.write });
   }
@@ -118,7 +118,10 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
   else if (resourceRead) {
     store.readOnly();
     const profile = store.select(store.load(config, true).config, flags.get("--profile"));
-    secrets = new VendorSecrets(store.redactor, store.access(profile).showSecrets);
+    const access = store.access(profile);
+    const refusal = resourceRead.fieldRefusal && (access.earlierSecrets ? resourceRead.fieldRefusal.earlier : resourceRead.fieldRefusal.current);
+    if (refusal) usage(refusal);
+    secrets = new VendorSecrets(store.redactor, access.showSecrets, access.earlierSecrets);
     const client = readClient(profile, store.credentials(profile, true), store.redactor, transport);
     result = await resourceRead.run(client, JSON.stringify([store.configPath(config), profile.name, profile.host, profile.clientId]), store.redactor, transport?.diagnostics, secrets);
   }
@@ -150,7 +153,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     const summary: Record<string, unknown>[] = [];
     if (selected && !flags.has("--offline")) {
       const client = readClient(selected, store.credentials(selected, true), store.redactor, { ...transport, startup: true });
-      secrets = new VendorSecrets(store.redactor, store.access(selected).showSecrets);
+      secrets = new VendorSecrets(store.redactor, store.access(selected).showSecrets, store.access(selected).earlierSecrets);
       for (const command of ["computer list", "group list", "policy list"]) {
         try {
           const read = prepareResourceRead(command, new Map([["--limit", "3"]]), resourceReads[command])!;
