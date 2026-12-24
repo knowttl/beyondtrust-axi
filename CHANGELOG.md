@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/knowttl/beyondtrust-axi/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep hosted reads as 0.1.8 without showSecrets, accept BEYONDTRUST_AXI_HOSTED, and hide the client secret in every escape case ([#87](https://github.com/knowttl/beyondtrust-axi/issues/87)) ([32da29e](https://github.com/knowttl/beyondtrust-axi/commit/32da29edff4429f19ae21eaeb952ea0cd25b8167))
+
 ## [0.2.0](https://github.com/knowttl/beyondtrust-axi/compare/v0.1.8...v0.2.0) (2026-12-23)
 
 
