@@ -31,6 +31,7 @@ POSIX config and write input files cannot be group/other writable; secret files 
 On Windows, auth status and write input reads require a protected DACL granting FullControl only to the current user, SYSTEM and Administrators.
 Discovery does not resolve secret files; auth status validates them locally and never exchanges a token.
 Secret files strip a BOM and trailing whitespace; secrets and their escaped/encoded forms are redacted before output truncation.
+Percent escapes of a secret are matched with their hex digits in any case, and a secret of at least 8 characters is also hidden in base64 and base64url form, plain, percent-encoded or JSON-escaped.
 
 | Variable | Purpose | Default |
 |---|---|---|
@@ -40,6 +41,7 @@ Secret files strip a BOM and trailing whitespace; secrets and their escaped/enco
 | BEYONDTRUST_AXI_CLIENT_ID | Environment profile client ID | Required with host and secret |
 | BEYONDTRUST_AXI_CLIENT_SECRET | Default secret source | Required for env profile |
 | BEYONDTRUST_AXI_READ_ONLY | 1/true refuses every write, 0/false adds no restriction | Unset |
+| BEYONDTRUST_AXI_HOSTED | 1/true marks a hosted run, as BEYONDTRUST_AXI_WRITE_LOG also does, 0/false adds nothing | Unset |
 | BEYONDTRUST_AXI_SHOW_SECRETS | Environment profile only: 1/true shows secret values the API returns, 0/false hides them | Unset, hidden |
 | XDG_CONFIG_HOME | Absolute Unix config base | ~/.config |
 | XDG_STATE_HOME | Absolute Unix state base | ~/.local/state |
@@ -71,6 +73,7 @@ Downloads read from the API and save one new private file, so they follow readin
 A profile with an operations list keeps its earlier meaning that deletes need `writes.allowDeletes: true`, and with a list `policy delete --force` also needs `policy.delete.force` in it.
 Environment profiles have no `writes` or `downloads` object, so only BEYONDTRUST_AXI_READ_ONLY restricts them, and BEYONDTRUST_AXI_SHOW_SECRETS sets their showSecrets.
 The show-secrets setting is never a command line flag, and the profile's client secret and access tokens are never shown.
-When Artium hosts the tool it sets BEYONDTRUST_AXI_WRITE_LOG, and absent settings then keep writes, deletes and downloads off and secrets hidden, because Artium passes the settings it allows explicitly.
+When Artium hosts the tool it sets BEYONDTRUST_AXI_WRITE_LOG or BEYONDTRUST_AXI_HOSTED=1, and absent settings then keep writes, deletes and downloads off and secrets hidden, because Artium passes the settings it allows explicitly.
+A hosted run without showSecrets also reads as 0.1.8 did: credential fields such as a SCIM user's `password` are left out of answers, `--fields` refuses them, and no secrets notice is added.
 No command writes a profile, so no command adds restrictive defaults.
 Setting permissions does not enable unimplemented commands; see the [current command overview](../README.md#what-it-covers).

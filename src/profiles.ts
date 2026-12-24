@@ -55,8 +55,8 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     return invalid(`${label} must be 1, true, 0 or false`);
   }
   const readOnly = () => envBoolean("BEYONDTRUST_AXI_READ_ONLY", "Read-only override");
-  // Artium sets the write log for every hosted call; absent settings then keep the earlier closed defaults.
-  const hosted = () => env.BEYONDTRUST_AXI_WRITE_LOG !== undefined;
+  // Artium sets the write log for every hosted call, or BEYONDTRUST_AXI_HOSTED=1 marks the run; absent settings then keep the earlier closed defaults.
+  const hosted = () => env.BEYONDTRUST_AXI_WRITE_LOG !== undefined || envBoolean("BEYONDTRUST_AXI_HOSTED", "Hosted marker");
   function load(explicit?: string, verifyAcl = false) {
     const path = configPath(explicit);
     let raw: unknown;
@@ -123,23 +123,26 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     return { profiles: Object.entries(loaded.config.profiles).map(([name, profile]) => ({ name, host: profile.host, default: name === loaded.config.defaultProfile })),
       count: Object.keys(loaded.config.profiles).length, config: loaded.path };
   }
-  const access = (profile: SelectedProfile) => profileAccess(profile, readOnly(), hosted());
-  return { configPath, statePath: () => toolDirectory("state", env, platform, home), readOnly, access, load, select, credentials, status, list, redactor };
+  // Whether the selected profile sets showSecrets at all, which in a hosted run decides between the earlier and the new secret rules.
+  const setsSecrets = (profile: SelectedProfile) => profile.source === "env-profile" ? env.BEYONDTRUST_AXI_SHOW_SECRETS !== undefined : profile.showSecrets !== undefined;
+  const access = (profile: SelectedProfile) => profileAccess(profile, readOnly(), hosted(), setsSecrets(profile));
+  return { configPath, statePath: () => toolDirectory("state", env, platform, home), readOnly, hosted, access, load, select, credentials, status, list, redactor };
 }
 
-export type Access = { writes: boolean; operations?: readonly string[]; deletes: boolean; downloads: boolean; showSecrets: boolean; forcedReadOnly: boolean; hosted: boolean };
+export type Access = { writes: boolean; operations?: readonly string[]; deletes: boolean; downloads: boolean; showSecrets: boolean; earlierSecrets: boolean; forcedReadOnly: boolean; hosted: boolean };
 /**
  * No setting allows reads, downloads and writes; settings that are present only restrict.
  * Hosted runs keep the earlier closed defaults for absent settings, because Artium decides access there.
  * A writes.operations list also keeps its earlier meaning that deletes need writes.allowDeletes: true.
  */
-export function profileAccess(profile: SelectedProfile, forcedReadOnly: boolean, hosted: boolean): Access {
+export function profileAccess(profile: SelectedProfile, forcedReadOnly: boolean, hosted: boolean, setsSecrets = profile.showSecrets !== undefined): Access {
   const closed = hosted && profile.source === "env-profile";
   const writes = profile.writes ?? {};
   const operations = writes.operations ?? (hosted ? [] : undefined);
   const allowed = !forcedReadOnly && !closed && (writes.allowWrites ?? !hosted) && (operations === undefined || operations.length > 0);
   return {
     writes: allowed, ...(operations ? { operations } : {}), deletes: allowed && (writes.allowDeletes ?? (!hosted && writes.operations === undefined)),
-    downloads: !closed && (profile.downloads?.allow ?? !hosted), showSecrets: profile.showSecrets === true, forcedReadOnly, hosted,
+    downloads: !closed && (profile.downloads?.allow ?? !hosted), showSecrets: profile.showSecrets === true,
+    earlierSecrets: hosted && !setsSecrets, forcedReadOnly, hosted,
   };
 }
