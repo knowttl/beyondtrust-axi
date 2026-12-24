@@ -44,3 +44,15 @@ test("an API error reason hides the secret with mixed-case escapes", async () =>
   const message = await api.get("/v3/ActivityAudits").then(() => "", (caught: Error) => caught.message);
   expect(message).toContain("bad ***redacted***");
 });
+
+test.each(["%", "%2", "%2f", "%%", "100%a", "a%af"])("hides the secret right after %s, plain, percent-encoded and in encoded base64", (before) => {
+  for (const key of ["abc?def/ghi+1:2", "2f?bar>key/1+2", "key10?a>b/c+d~"]) {
+    const redactor = new SecretRedactor();
+    redactor.add(key);
+    for (const form of [key, encodeURIComponent(key), mixed(encodeURIComponent(key)), mixed(encodeURIComponent(Buffer.from(key).toString("base64")))]) {
+      const shown = redactor.text(`x ${before}${form} ${before}`);
+      expect(shown, `${before} ${form}`).toContain(`${before}***redacted***`);
+      expect(shown).not.toContain(form.slice(3, -8));
+    }
+  }
+});
