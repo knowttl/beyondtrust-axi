@@ -75,5 +75,7 @@ Environment profiles have no `writes` or `downloads` object, so only BEYONDTRUST
 The show-secrets setting is never a command line flag, and the profile's client secret and access tokens are never shown.
 When Artium hosts the tool it sets BEYONDTRUST_AXI_WRITE_LOG or BEYONDTRUST_AXI_HOSTED=1, and absent settings then keep writes, deletes and downloads off and secrets hidden, because Artium passes the settings it allows explicitly.
 A hosted run without showSecrets also reads as 0.1.8 did: credential fields such as a SCIM user's `password` are left out of answers, `--fields` refuses them, and no secrets notice is added.
+Its write refusals with HTTP 401 or 403 also keep 0.1.8's fixed text and never include the API's reason.
+Every hosted run refuses more than 20 explicit targets in one write before any request, and a filter selection has no such limit.
 No command writes a profile, so no command adds restrictive defaults.
 Setting permissions does not enable unimplemented commands; see the [current command overview](../README.md#what-it-covers).

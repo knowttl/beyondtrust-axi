@@ -2,9 +2,10 @@ import { AxiError, runAxiCli } from "axi-sdk-js";
 import { encode } from "@toon-format/toon";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { catalogue, commandEffect, DESCRIPTION, help, resourceReads } from "./catalogue.js";
+import { catalogue, commandEffect, DESCRIPTION, help, hostedCatalogue, resourceReads } from "./catalogue.js";
 import { credentialStore, type CredentialContext } from "./profiles.js";
 import { readClient, type TransportOptions } from "./transport.js";
+import type { SecretRedactor } from "./redact.js";
 import { z } from "zod";
 import { aboutResponse, prepareResourceRead, SECRETS_HIDDEN, VendorSecrets } from "./resource-reads.js";
 import { downloads, prepareDownload } from "./downloads.js";
@@ -15,6 +16,7 @@ import { identityWrites, prepareIdentityWrite } from "./identity-writes.js";
 import { jitWrites, prepareJitWrite } from "./jit-writes.js";
 import { deletes, prepareDelete } from "./deletes.js";
 import { coordinateWrite, requireDeletePermission, requireWritePermission, UnknownWriteOutcome } from "./writes.js";
+import { targetRule, type TargetRule } from "./targets.js";
 import { ResponseDiagnostics } from "./response-diagnostics.js";
 import { setupHooks } from "./hooks.js";
 
@@ -22,7 +24,7 @@ export async function main(argv = process.argv.slice(2), options: { credentials?
   const store = credentialStore(options.credentials);
   const diagnostics = new ResponseDiagnostics(store.redactor);
   await runAxiCli({
-    description: DESCRIPTION, argv: ["local"], topLevelHelp: "", home: help,
+    description: DESCRIPTION, argv: ["local"], topLevelHelp: "", home: () => help(),
     stdout: { write: (chunk) => (options.stdout ?? process.stdout).write(store.redactor.text(chunk)) },
     formatError: (error) => ({
       output: `${encode(store.redactor.value(error instanceof AxiError
@@ -34,8 +36,12 @@ export async function main(argv = process.argv.slice(2), options: { credentials?
   });
 }
 
+export function prepareWrite(name: string, ids: string[], flags: Map<string, string>, redactor: SecretRedactor, targets: TargetRule) {
+  return prepareDelete(name, ids, flags, targets) ?? prepareComputerWrite(name, ids, flags, targets) ?? prepareGroupWrite(name, ids, flags, targets) ?? preparePolicyWrite(name, ids, flags) ?? prepareIdentityWrite(name, ids, flags, redactor) ?? prepareJitWrite(name, ids, flags, redactor);
+}
+
 async function localCommand(argv: string[], store: ReturnType<typeof credentialStore>, transport?: TransportOptions): Promise<Record<string, unknown>> {
-  if (argv.length === 1 && argv[0] === "--help") return help();
+  if (argv.length === 1 && argv[0] === "--help") return help(store.hosted() ? hostedCatalogue : catalogue);
   const implicitHome = !argv.length || argv[0]?.startsWith("--");
   const name = implicitHome ? "home" : Object.keys(catalogue).sort((a, b) => b.length - a.length).find((command) => command.split(" ").every((word, index) => argv[index] === word)) ?? "";
   const entry = Object.hasOwn(catalogue, name) ? catalogue[name as keyof typeof catalogue] : undefined;
@@ -74,10 +80,11 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
       flags.set(flag, value!);
     }
   }
-  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...entry };
+  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...(store.hosted() ? hostedCatalogue[name as keyof typeof catalogue] : entry) };
+  const hosted = store.hosted();
   const download = downloadTemplate ? prepareDownload(downloadTemplate, downloadId, flags.get("--out")) : undefined;
-  const resourceRead = prepareResourceRead(name, flags, definition, type, usage, store.hosted());
-  const write = prepareDelete(name, writeIds, flags) ?? prepareComputerWrite(name, writeIds, flags) ?? prepareGroupWrite(name, writeIds, flags) ?? preparePolicyWrite(name, writeIds, flags) ?? prepareIdentityWrite(name, writeIds, flags, store.redactor) ?? prepareJitWrite(name, writeIds, flags, store.redactor);
+  const resourceRead = prepareResourceRead(name, flags, definition, type, usage, hosted);
+  const write = prepareWrite(name, writeIds, flags, store.redactor, targetRule(hosted));
   const available = name === "setup hooks" ? ["integrations", "help"] : name === "auth status" ? ["profile", "source", "host", "origin", "clientSecret", "readOnly", "showSecrets"]
     : name === "profile list" ? ["profiles", "count", "config"] : name === "config path" ? ["config", "state"]
       : name === "about" ? ["versions"] : name === "task status" ? ["task"] : name === "doctor" ? ["profile", "host", "authentication", "api", "unverified"]
@@ -103,7 +110,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
     if (deletes[name]) requireDeletePermission(access);
     if (name === "policy delete" && flags.has("--force")) requireWritePermission(access, "policy.delete.force");
     secrets = new VendorSecrets(store.redactor, access.showSecrets, access.earlierSecrets);
-    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, writeIds.length, secrets);
+    const client = readClient(profile, store.credentials(profile, true), store.redactor, transport, { targets: writeIds.length, secrets, refusals: access.refusals });
     result = await coordinateWrite({ operation: write.operation, execute: flags.has("--execute"), confirm: flags.get("--confirm"), confirmDelete: flags.get("--confirm-delete"), statePath: store.statePath(), redactor: store.redactor, prepare: () => write.prepare(client), send: client.write });
   }
   else if (download) {

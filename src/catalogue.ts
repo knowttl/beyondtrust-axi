@@ -6,6 +6,7 @@ import { policyWrites } from "./policy-writes.js";
 import { identityWrites } from "./identity-writes.js";
 import { jitWrites } from "./jit-writes.js";
 import { deletes } from "./deletes.js";
+import { HOSTED_TARGETS } from "./targets.js";
 export const DESCRIPTION = "Inspect BeyondTrust PM Cloud Endpoint Privilege Management through guarded AXI commands";
 const flags = { config: "Configuration file path (default: platform config directory)", profile: "Named file profile (default: selection precedence)", fields: "Comma-separated output fields (default: all)", full: "Show complete strings", help: "Show command help" };
 export const resourceReads = Object.fromEntries(Object.entries({
@@ -49,13 +50,13 @@ export const resourceReads = Object.fromEntries(Object.entries({
   "auth-request list": "/v3/AuthorizationRequest",
   "auth-request show": "/v3/AuthorizationRequest/{systemId}",
 }).map(([command, path]) => [command, resourceReadDefinition(command, path)]));
-export const catalogue = {
+const build = (hosted: boolean) => ({
   ...Object.fromEntries(Object.entries(deletes).map(([name, routes]) => [name, {
     description: `Preview ${name}; ${routes.map(({ method, path }) => `${method} ${path}`).join(" or ")}; delete operation ${name.replaceAll(" ", ".")}, refused when the profile turns writes or deletes off. Re-reads targets, binds state into confirmation, requires --execute, --confirm and --confirm-delete, persists redacted intent and sends once without retries.${name === "computer deactivate" ? " Archives and deletes computers." : name === "policy discard-draft" ? " Irreversibly discards draft changes." : name === "policy app remove" ? " Removes applications only; never mixed with additions." : ""}`,
     flags: { ...flags, execute: "Send once after re-read and both exact confirmations", confirm: "Exact confirmation from preview", "confirm-delete": "Exact deleteConfirmation from preview: DELETE <operation> <count> <targets>",
       ...(name.startsWith("computer ") ? computerWriteFilters : {}),
       ...(name === "policy delete" ? { force: "Force deletion. A writes.operations list must also contain policy.delete.force (default: false)" } : {}),
-      ...(name === "policy app remove" ? { os: "Required windows|macos", "app-group": "Required application group UUID; one or more application UUIDs follow as positional arguments" } : {}),
+      ...(name === "policy app remove" ? { os: "Required windows|macos", "app-group": `Required application group UUID; ${hosted ? `1-${HOSTED_TARGETS}` : "one or more"} application UUIDs follow as positional arguments` } : {}),
     },
     examples: [`beyondtrust-axi ${name} <uuid>${name === "policy app remove" ? " --os windows --app-group <uuid> <application-uuid>" : ""}`, `beyondtrust-axi ${name} --help`],
   }])),
@@ -91,7 +92,7 @@ export const catalogue = {
   about: { description: "Read API versions (GET /v3/About)", flags, examples: ["beyondtrust-axi about", "beyondtrust-axi about --profile <name>"] },
   "task status": { description: "Read task detail (GET /v3/Tasks/{id}); a write result is not assumed to be a task ID", flags: { ...flags, id: "Required task UUID" }, examples: ["beyondtrust-axi task status --id <uuid>", "beyondtrust-axi task status --id <uuid> --fields task"] },
   ...Object.fromEntries(Object.entries(computerWrites).map(([name, paths]) => [name, {
-    description: `Preview ${name}; ${name === "computer authorise" ? "provide explicit computer UUIDs or a non-empty computer-list filter selection; filter preview counts matches and shows the first 20 hosts with no maximum count; filter execution requires exact count-bearing confirmation" : `positional computer UUIDs required${name.endsWith(" request") ? " (exactly 1)" : ""}`}; POST ${paths.join(" or ")}; write operation ${name.replaceAll(" ", ".")}; sends once without retries`,
+    description: `Preview ${name}; ${name === "computer authorise" ? `provide ${hosted ? `1-${HOSTED_TARGETS} ` : ""}explicit computer UUIDs or a non-empty computer-list filter selection; filter preview counts matches and shows the first 20 hosts with no maximum count; filter execution requires exact count-bearing confirmation` : `positional computer UUIDs required${name.endsWith(" request") ? " (exactly 1)" : hosted ? ` (maximum ${HOSTED_TARGETS})` : ""}`}; POST ${paths.join(" or ")}; write operation ${name.replaceAll(" ", ".")}; sends once without retries`,
     flags: { ...flags, execute: "Send after re-read, exact confirmation and durable private intent", confirm: "Exact confirmation from preview; re-read must still match", ...(name === "computer authorise" ? { group: "Optional target group UUID", ...computerWriteFilters } : {}) },
     examples: [`beyondtrust-axi ${name} <uuid>`, `beyondtrust-axi ${name} <uuid> --execute --confirm '<exact confirmation>'`, ...(name === "computer authorise" ? ["beyondtrust-axi computer authorise --host example"] : [])],
   }])),
@@ -101,7 +102,7 @@ export const catalogue = {
     examples: [`beyondtrust-axi ${name}${path.includes("{") ? " <uuid>" : ""} --out <file>`, `beyondtrust-axi ${name} --help`],
   }])),
   ...Object.fromEntries(Object.entries(groupWrites).map(([name, routes]) => [name, {
-    description: `Preview ${name}; ${routes.map(({ method, path }) => `${method} ${path}`).join(" or ")}; write operation ${name.replaceAll(" ", ".")}; re-reads targets and sends once without retries. Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.`,
+    description: `Preview ${name}; ${routes.map(({ method, path }) => `${method} ${path}`).join(" or ")}; write operation ${name.replaceAll(" ", ".")}; re-reads targets and sends once without retries.${hosted ? ` Group IDs and explicit computer selections are limited to ${HOSTED_TARGETS}.` : ""} Computer filters count matches and preview the first 20 hosts without a maximum count. CSV imports require a secure UTF-8 file up to 10 MiB and bind its sha256 into confirmation.`,
     flags: { ...flags, execute: "Send after re-read, exact confirmation and durable private intent", confirm: "Exact confirmation from preview; re-read must still match",
       ...(["group create", "group update"].includes(name) ? { name: "Group name (required for create)", description: "Group description" } : {}),
       ...(name === "group create" ? { default: "Create as the default group (default: false)" } : {}),
@@ -112,10 +113,13 @@ export const catalogue = {
     examples: [`beyondtrust-axi ${name} --help`, `beyondtrust-axi ${name}${name === "group create" ? " --name example" : name === "group add-computers" ? " <group-uuid> <computer-uuid>" : name === "group remove-computers" ? " <computer-uuid>" : ` <group-uuid>${name === "group assign-policy" ? " --revision <uuid>" : name === "group import-computers" ? " --file <csv>" : name === "group update" ? " --name example" : ""}`}`],
   }])),
   ...Object.fromEntries(Object.entries(resourceReads).map(([name, entry]) => [name, { description: entry.description, flags: { ...flags, ...entry.flags }, ...(entry.fields ? { fields: entry.fields } : {}), ...(entry.fullFields ? { fullFields: entry.fullFields } : {}), examples: entry.examples }])),
-};
+});
+export const catalogue = build(false);
+/** The same commands, naming the target limit a hosted run keeps. */
+export const hostedCatalogue = build(true);
 export type CommandEffect = "read" | "write" | "local";
 const localCommands = new Set(["setup hooks", "auth status", "profile list", "config path"]);
 const readCommands = new Set([...Object.keys(resourceReads), ...Object.keys(downloads), "home", "doctor", "about", "task status"]);
 /** Every command outside the known read and local sets is a write, so a new command is never labelled a read by default. */
 export function commandEffect(command: string): CommandEffect { return localCommands.has(command) ? "local" : readCommands.has(command) ? "read" : "write"; }
-export function help() { return { description: DESCRIPTION, commands: Object.entries(catalogue).map(([command, entry]) => ({ command, effect: commandEffect(command), description: entry.description })), help: ["Run beyondtrust-axi <command> --help for flags and examples"] }; }
+export function help(commands = catalogue) { return { description: DESCRIPTION, commands: Object.entries(commands).map(([command, entry]) => ({ command, effect: commandEffect(command), description: entry.description })), help: ["Run beyondtrust-axi <command> --help for flags and examples"] }; }

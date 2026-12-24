@@ -3,6 +3,7 @@ import { AxiError } from "axi-sdk-js";
 import { z } from "zod";
 import { prepareComputerSelection } from "./computer-writes.js";
 import { documentedSchema } from "./resource-reads.js";
+import type { TargetRule } from "./targets.js";
 
 export const deletes: Record<string, { method: "DELETE" | "POST" | "PATCH"; path: string }[]> = {
   "computer delete": [{ method: "DELETE", path: "/v3/Computers" }],
@@ -17,7 +18,7 @@ const uuid = z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
 function invalid(message: string): never { throw new AxiError(message, "VALIDATION_ERROR", ["Run the command with --help"]); }
 function badRead(): never { throw new AxiError("Invalid delete target re-read", "API_RESPONSE_INVALID"); }
 
-export function prepareDelete(command: string, args: string[], flags: Map<string, string>) {
+export function prepareDelete(command: string, args: string[], flags: Map<string, string>, rule: TargetRule) {
   const routes = deletes[command];
   if (!routes) return undefined;
   const operation = command.replaceAll(" ", ".");
@@ -26,8 +27,8 @@ export function prepareDelete(command: string, args: string[], flags: Map<string
   const ids = args.map((id) => id.toLowerCase());
   const id = ids[0]!;
   const appIds = ids.slice(1);
-  const selection = computer ? prepareComputerSelection(ids, flags) : undefined;
-  if (!computer && (ids.length < 1 || (!apps && ids.length > 1) || ids.some((value) => !uuid.safeParse(value).success) || (apps && (!appIds.length || new Set(appIds).size !== appIds.length)))) invalid("Provide a target UUID and, for app removal, distinct application UUIDs");
+  const selection = computer ? prepareComputerSelection(ids, flags, rule) : undefined;
+  if (!computer && (ids.length < 1 || (!apps && ids.length > 1) || ids.some((value) => !uuid.safeParse(value).success) || (apps && (!appIds.length || !rule.accepts(appIds))))) invalid(`Provide a target UUID and, for app removal, ${rule.distinct} application UUIDs`);
   const os = flags.get("--os");
   const appGroup = flags.get("--app-group")?.toLowerCase();
   if (apps && ((os !== "windows" && os !== "macos") || !uuid.safeParse(appGroup).success)) invalid("Provide --os windows|macos and --app-group <uuid>");

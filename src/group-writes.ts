@@ -3,6 +3,7 @@ import { AxiError } from "axi-sdk-js";
 import { z } from "zod";
 import { prepareComputerSelection } from "./computer-writes.js";
 import { readPrivateBytes } from "./private-file.js";
+import type { TargetRule } from "./targets.js";
 
 export const groupWrites: Record<string, { method: "POST" | "PUT" | "PATCH"; path: string }[]> = {
   "group create": [{ method: "POST", path: "/v3/Groups" }],
@@ -20,7 +21,7 @@ const groupSchema = z.object({ id: uuid, name: text.optional(), description: tex
 function invalid(message: string): never { throw new AxiError(message, "VALIDATION_ERROR", ["Run the command with --help"]); }
 function badRead(field?: string): never { throw new AxiError(field ? `Invalid group re-read: missing ${field}` : "Invalid group re-read", "API_RESPONSE_INVALID", ["Re-run the command; if it persists the tenant returned an unexpected group shape"]); }
 
-export function prepareGroupWrite(command: string, inputIds: string[], flags: Map<string, string>) {
+export function prepareGroupWrite(command: string, inputIds: string[], flags: Map<string, string>, targets: TargetRule) {
   const routes = groupWrites[command];
   if (!routes) return undefined;
   const ids = inputIds.map((id) => id.toLowerCase());
@@ -28,9 +29,9 @@ export function prepareGroupWrite(command: string, inputIds: string[], flags: Ma
   const membership = command === "group add-computers" || command === "group remove-computers";
   const remove = command === "group remove-computers";
   const groupIds = create || remove ? [] : membership ? ids.slice(0, 1) : ids;
-  if (groupIds.some((id) => !uuid.safeParse(id).success) || new Set(groupIds).size !== groupIds.length) invalid("Provide distinct group UUIDs");
+  if (!targets.accepts(groupIds)) invalid(`Provide ${targets.distinct} group UUIDs`);
   if (create ? ids.length !== 0 : !remove && (!groupIds.length || (routes.length === 1 && groupIds.length !== 1))) invalid("Invalid number of group UUIDs");
-  const selection = membership ? prepareComputerSelection(remove ? ids : ids.slice(1), flags) : undefined;
+  const selection = membership ? prepareComputerSelection(remove ? ids : ids.slice(1), flags, targets) : undefined;
   const name = flags.get("--name");
   const description = flags.get("--description");
   if ((create && name === undefined) || (name !== undefined && !name.trim())) invalid("Provide a non-blank --name");

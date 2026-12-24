@@ -133,18 +133,11 @@ function invalid(message: string): never { throw new AxiError(message, "VALIDATI
 function badResponse(): never { throw new AxiError("API response does not match the documented schema", "API_RESPONSE_INVALID", ["Check API compatibility"]); }
 const credentialFields = new Set(["password", "oldAzureAdClientSecret", "azureAdClientSecret", "oldAuthRequestClientSecret", "oldAuthRequestPassword", "oldAuthRequestApiClientSecret", "authRequestClientSecret", "authRequestPassword", "authRequestApiClientSecret", "oldReputationIntegrationApiKey", "reputationIntegrationApiKey"]);
 export function withoutCredentials(value: unknown, redactor: SecretRedactor): unknown {
-  if (typeof value === "string") {
-    const url = value.startsWith("//") ? `https:${value}` : value;
-    if (URL.canParse(url)) {
-      const password = new URL(url).password;
-      redactor.add(password);
-      try { redactor.add(decodeURIComponent(password)); } catch {}
-    }
-  }
+  if (typeof value === "string") redactor.addLinkPassword(value);
   if (Array.isArray(value)) return value.map((child) => withoutCredentials(child, redactor));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).filter(([key, child]) => {
     if (!credentialFields.has(key)) return true;
-    if (typeof child === "string") redactor.add(child);
+    if (typeof child === "string") redactor.addFromAnswer(child);
     return false;
   }).map(([key, child]) => [key, withoutCredentials(child, redactor)]));
   return value;
@@ -159,13 +152,7 @@ export class VendorSecrets {
     if (this.earlier) return withoutCredentials(value, this.redactor);
     if (this.show) return value;
     if (typeof value === "string") {
-      const url = value.startsWith("//") ? `https:${value}` : value;
-      const password = URL.canParse(url) ? new URL(url).password : "";
-      if (password) {
-        this.hidden = true;
-        this.redactor.add(password);
-        try { this.redactor.add(decodeURIComponent(password)); } catch {}
-      }
+      if (this.redactor.addLinkPassword(value)) this.hidden = true;
       return value;
     }
     if (Array.isArray(value)) return value.map((child) => this.apply(child));
@@ -179,7 +166,7 @@ export class VendorSecrets {
     return value;
   }
   private register(value: unknown): void {
-    if (typeof value === "string") this.redactor.add(value);
+    if (typeof value === "string") this.redactor.addFromAnswer(value);
     else if (Array.isArray(value)) value.forEach((child) => this.register(child));
     else if (value && typeof value === "object") Object.values(value).forEach((child) => this.register(child));
   }

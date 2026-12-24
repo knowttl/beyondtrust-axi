@@ -75,7 +75,7 @@ test("a complete environment profile overrides the default and, with no setting,
   const store = credentialStore(f.context);
   const profile = store.select(store.load().config);
   expect(profile).toMatchObject({ host: "example-services.pm.beyondtrustcloud.com", source: "env-profile", showSecrets: false });
-  expect(store.access(profile)).toEqual({ writes: true, deletes: true, downloads: true, showSecrets: false, earlierSecrets: false, forcedReadOnly: false, hosted: false });
+  expect(store.access(profile)).toEqual({ writes: true, deletes: true, downloads: true, showSecrets: false, earlierSecrets: false, refusals: "vendor", forcedReadOnly: false, hosted: false });
   f.env.BEYONDTRUST_AXI_READ_ONLY = "1";
   f.env.BEYONDTRUST_AXI_SHOW_SECRETS = "true";
   expect(store.access(store.select(store.load().config))).toMatchObject({ writes: false, deletes: false, downloads: true, showSecrets: true });

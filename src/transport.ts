@@ -1,7 +1,7 @@
 import { request } from "node:https";
 import { AxiError } from "axi-sdk-js";
 import { z } from "zod";
-import { profileOrigin, type SelectedProfile } from "./profiles.js";
+import { profileOrigin, type Refusals, type SelectedProfile } from "./profiles.js";
 import type { SecretRedactor } from "./redact.js";
 import { randomUUID } from "node:crypto";
 import { VendorSecrets } from "./resource-reads.js";
@@ -55,7 +55,7 @@ const failures: Record<number, [string, string]> = {
 };
 
 // One client belongs to one CLI invocation; authentication and all reads share these budgets.
-export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, writeTargets?: number, secrets = new VendorSecrets(redactor, false)) {
+export function readClient(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, options: TransportOptions = {}, write?: { targets: number; secrets: VendorSecrets; refusals: Refusals }) {
   const origin = profileOrigin(profile.host);
   const now = options.now ?? Date.now;
   const started = now();
@@ -75,10 +75,12 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
   let token: { value: string; expires: number } | undefined;
   let refreshed = false;
   redactor.add(credentials.clientSecret);
-  redactor.add(`${credentials.clientId}:${credentials.clientSecret}`);
+  redactor.add(`${credentials.clientId}:${credentials.clientSecret}`, false);
   const form = new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.clientId, client_secret: credentials.clientSecret, scope: "urn:management:api" }).toString();
   redactor.add(form);
 
+  // Without the vendor's reasons the refusal's body is never read, so its text cannot reach any output.
+  const explainsRefusal = (status: number, path: string, method: string) => write?.refusals === "vendor" && method !== "GET" && path !== tokenPath && (status === 401 || status === 403);
   function budget() {
     if (deadline.aborted || now() - started >= milliseconds) throw new AxiError("Read time limit reached", "LIMIT_EXCEEDED", ["Run the command again"]);
   }
@@ -90,15 +92,14 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
   async function exchange(path: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", headers: Record<string, string>, body?: string | Buffer, consume?: (body: AsyncIterable<Uint8Array>) => Promise<void>) {
     budget();
     // Write preparation re-reads each explicit target, so its budget grows with the selection.
-    if (requests >= (options.startup ? 5 : writeTargets !== undefined ? Math.max(26, 6 + writeTargets) : 10)) throw new AxiError("Read request limit reached", "LIMIT_EXCEEDED", ["Use a smaller selection"]);
+    if (requests >= (options.startup ? 5 : write ? Math.max(26, 6 + write.targets) : 10)) throw new AxiError("Read request limit reached", "LIMIT_EXCEEDED", ["Use a smaller selection"]);
     requests++;
     try {
       const response = await send(new URL(path, origin), { method, headers, body, signal: deadline });
       if (response.status < 200 || response.status >= 300) {
         // Status and headers own error handling; interpreted errors allow only a bounded body-read delay.
         if (response.status >= 300 && response.status < 400) { response.body.destroy?.(); throw new AxiError("HTTPS redirects are refused", "REDIRECT_REFUSED", ["Check the configured host; hosts are never changed automatically"]); }
-        const refusedWrite = method !== "GET" && path !== tokenPath && (response.status === 401 || response.status === 403);
-        if (response.status === 400 || (response.status === 401 && path === tokenPath) || refusedWrite) {
+        if (response.status === 400 || (response.status === 401 && path === tokenPath) || explainsRefusal(response.status, path, method)) {
           // Error details can identify rejected credentials or parameters; limit exposure to an untrusted body.
           let timer: NodeJS.Timeout | undefined;
           const read = (async () => {
@@ -155,7 +156,7 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
       const reason = [problem.message, problem.detail, problem.title].find((value): value is string => typeof value === "string" && value.trim() !== "");
       return reason === undefined ? "" : `: ${redactor.text(reason).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300)}`;
     };
-    if (resourcePath !== undefined && method !== "GET" && (status === 401 || status === 403)) {
+    if (path !== undefined && explainsRefusal(status, path, method)) {
       // The API answered and refused before applying the change, so this is a definite failure, not an unknown outcome.
       throw new AxiError(`The API refused the write with HTTP ${status} and nothing was changed${reasonOf()}`, code, [status === 401
         ? "The API account's token or API access was refused. Check the account in the tenant before trying again"
@@ -214,7 +215,9 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         if (consume) return redactor.text(response.headers.get("content-type") ?? "application/octet-stream");
         diagnostics?.record(response.status, response.headers, response.data);
         if (response.data === undefined) throw new AxiError("Invalid JSON response", "API_RESPONSE_INVALID", ["Check API compatibility"]);
-        return writeTargets !== undefined ? response.data : redactor.value(response.data);
+        // The answer stays as sent until its vendor secrets are collected; output hides everything at once.
+        redactor.beginAnswer();
+        return response.data;
       }
     }
   return {
@@ -257,6 +260,8 @@ export function readClient(profile: SelectedProfile, credentials: { clientId: st
         diagnostics?.validationFailed(parsed.error.issues);
         throw new AxiError("Invalid write response", "API_RESPONSE_INVALID");
       }
+      const secrets = write?.secrets ?? new VendorSecrets(redactor, false);
+      redactor.beginAnswer();
       return redactor.value(secrets.earlier && !path.startsWith("/scim/") ? response.data ?? null : secrets.apply(response.data ?? null));
     },
     download: (path: string, consume: (body: AsyncIterable<Uint8Array>) => Promise<void>) => get(path, consume) as Promise<string>,
