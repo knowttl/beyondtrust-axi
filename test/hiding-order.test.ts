@@ -1,5 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { SecretRedactor } from "../src/redact.js";
+import { VendorSecrets } from "../src/resource-reads.js";
+import { readClient } from "../src/transport.js";
 import { localFixture } from "./support/local-cli.js";
 import { fakeCloud, response, token } from "./support/fake-pm-cloud.js";
 
@@ -21,6 +25,16 @@ test.each(runs)("%s, a link password is found although the client secret's base6
   expect(row).toEqual({ id, name: "***redacted***https://svc:***redacted***@h.example/", description: "again ***redacted***" });
 });
 
+test.each(runs)("%s, a link password is found right after padded base64, other text or another link", async (_name, env) => {
+  for (const [value, before] of [[secret, Buffer.from(secret).toString("base64")], ["synthetic-secret-26-charss", Buffer.from("synthetic-secret-26-charss").toString("base64")]] as const) {
+    expect(before.endsWith("=")).toBe(true);
+    expect(await shown(env, value, `${before}https://svc:vendorpw77@h.example/`, "again vendorpw77")).toEqual({ id, name: "***redacted***https://svc:***redacted***@h.example/", description: "again ***redacted***" });
+  }
+  expect((await shown(env, secret, "see https://a.example/x, https://svc:vendorpw77@h.example, then x1://svc:vendorpw88@h.examplehttps://a.example", "")).name)
+    .toBe("see https://a.example/x, https://svc:***redacted***@h.example, then x1://svc:***redacted***@h.examplehttps://a.example");
+  expect((await shown(env, secret, "see http://h.example:8080 and mail user@h.example", "")).name).toBe("see http://h.example:8080 and mail user@h.example");
+});
+
 // 0.1.8 parsed links after replacing the client secret, so a secret that breaks a link did not stop it.
 test.each(runs)("%s, a link password is found although the plain client secret breaks the link", async (_name, env) => {
   const breaking = "synthetic/secret sentinel";
@@ -33,6 +47,44 @@ test.each(runs)("%s, a link password is found although the plain client secret b
 test.each(runs)("%s, a link password is found although the client ID and secret take the place of the link's host", async (_name, env) => {
   expect(await shown(env, secret, `https://svc:vendorpw77@synthetic-client:${secret}/`, "again vendorpw77"))
     .toEqual({ id, name: "https://svc:***redacted***@***redacted***/", description: "again ***redacted***" });
+});
+
+const breaking = "synthetic/secret sentinel";
+const encoded = encodeURIComponent(breaking);
+function reader(clientSecret = breaking) {
+  const redactor = new SecretRedactor();
+  redactor.add(clientSecret);
+  const secrets = new VendorSecrets(redactor, false, true);
+  return { redactor, answer: (value: unknown) => { redactor.beginAnswer(); secrets.apply(value); } };
+}
+
+test("a returned secret that holds the client secret is hidden where that part is encoded, as in 0.1.8", () => {
+  const { redactor, answer } = reader();
+  answer({ password: `${breaking}tail/9 z` });
+  expect(redactor.text(`seen ${encoded}tail/9 z.`)).toBe("seen ***redacted***.");
+});
+
+test("a later answer does not change how an earlier one is hidden", () => {
+  const { redactor, answer } = reader();
+  answer({ name: `https://svc:${breaking}vendor%2F77-and-a-longer-tail@h.example/` });
+  answer({ name: "https://svc:vendor%2F77@h.example/" });
+  answer({ name: "example" });
+  expect(redactor.text(`seen ${encoded}vendor/77-and-a-longer-tail.`)).toBe("seen ***redacted***.");
+});
+
+test("a value hidden late still completes a longer one, as in 0.1.8", () => {
+  const { redactor, answer } = reader();
+  answer({ password: `ab${breaking}`, name: "https://svc:vendorpw77@h.example/" });
+  expect(redactor.text("seen abvendorpw77.")).toBe("seen ***redacted***.");
+});
+
+test("a write result is read with the secrets of the answer before it", async () => {
+  const redactor = new SecretRedactor(), secrets = new VendorSecrets(redactor, false, true);
+  const profile = { name: "example", source: "sole" as const, host: "example.pm.beyondtrustcloud.com", clientId: "synthetic-client", clientSecret: { env: "SYNTHETIC_SECRET" } };
+  const cloud = fakeCloud(response(token), response({ id, password: "returned/first value" }), response({ id, displayName: "https://svc:vendorpw77returned/first value@h.example/" }));
+  const api = readClient(profile, { clientId: "synthetic-client", clientSecret: secret }, redactor, cloud, { targets: 1, secrets, refusals: "fixed" });
+  secrets.apply(await api.get(`/scim/v3/users/${id}`));
+  expect(await api.write(`/scim/v3/users/${id}`, {}, { method: "PUT" })).toEqual({ id, displayName: "https://svc:***redacted***@h.example/" });
 });
 
 test("overlapping values are hidden as one range, whichever is longer", () => {
@@ -56,3 +108,9 @@ test.each([["3n", "synthetic-secret-24-char"], ["3n+1", "synthetic-secret-25-cha
     expect(redactor.text(`<${joined}>`), tail).toBe(`<***redacted***${joined.slice(Math.ceil(value.length * 8 / 6))}>`);
   }
 });
+
+// Artium starts the tool with a 128 MiB heap.
+test.each([["one", 1], ["many", 100], ["repeated", 419_430]])("hides %s found values in 4 MB of text within a 128 MiB heap", (name, hidden) => {
+  const child = spawnSync(process.execPath, ["--max-old-space-size=128", fileURLToPath(new URL("./support/large-text.ts", import.meta.url)), name], { encoding: "utf8", timeout: 50_000 });
+  expect(child.stdout.trim(), child.stderr.slice(-300)).toBe(String(hidden));
+}, 60_000);

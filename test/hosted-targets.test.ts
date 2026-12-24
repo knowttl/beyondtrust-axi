@@ -102,6 +102,14 @@ test("only hosted help names the limit", async () => {
   expect((await fixture(hosted[1][1]).run(["--help"])).output).toContain("limited to 20");
 });
 
+test("an invalid hosted marker still prints the normal help", async () => {
+  for (const args of [["--help"], ["computer", "archive", "--help"]]) {
+    const result = await fixture({ BEYONDTRUST_AXI_HOSTED: "yes" }).run(args);
+    expect(result.code).toBe(0);
+    expect(result.output).toBe((await fixture({}).run(args)).output);
+  }
+});
+
 test.each(hosted)("a hosted filter selection marked by %s has no limit", async (_name, env) => {
   const api = cloud();
   const request: HttpRequest = async (url, options) => url.pathname.endsWith("/v3/Computers")

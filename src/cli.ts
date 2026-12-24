@@ -41,7 +41,9 @@ export function prepareWrite(name: string, ids: string[], flags: Map<string, str
 }
 
 async function localCommand(argv: string[], store: ReturnType<typeof credentialStore>, transport?: TransportOptions): Promise<Record<string, unknown>> {
-  if (argv.length === 1 && argv[0] === "--help") return help(store.hosted() ? hostedCatalogue : catalogue);
+  // Help reads no profile, so an invalid hosted marker does not refuse it.
+  const helpCatalogue = () => { try { return store.hosted() ? hostedCatalogue : catalogue; } catch { return catalogue; } };
+  if (argv.length === 1 && argv[0] === "--help") return help(helpCatalogue());
   const implicitHome = !argv.length || argv[0]?.startsWith("--");
   const name = implicitHome ? "home" : Object.keys(catalogue).sort((a, b) => b.length - a.length).find((command) => command.split(" ").every((word, index) => argv[index] === word)) ?? "";
   const entry = Object.hasOwn(catalogue, name) ? catalogue[name as keyof typeof catalogue] : undefined;
@@ -80,7 +82,7 @@ async function localCommand(argv: string[], store: ReturnType<typeof credentialS
       flags.set(flag, value!);
     }
   }
-  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...(store.hosted() ? hostedCatalogue[name as keyof typeof catalogue] : entry) };
+  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...helpCatalogue()[name as keyof typeof catalogue] };
   const hosted = store.hosted();
   const download = downloadTemplate ? prepareDownload(downloadTemplate, downloadId, flags.get("--out")) : undefined;
   const resourceRead = prepareResourceRead(name, flags, definition, type, usage, hosted);

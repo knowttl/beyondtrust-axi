@@ -53,44 +53,56 @@ function directForms(secret: string): string[] {
 }
 
 const PLACEHOLDER = "***redacted***";
-type Range = [start: number, end: number];
+// Start and end of each range, one after the other, because a large output can hold very many of them.
+type Ranges = number[];
 
 // Replaces ranges once, taking overlapping ones as one.
-function replaceRanges(text: string, ranges: Range[], placeholder: (part: string) => string): string {
-  ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-  let result = "", from = 0;
-  for (let index = 0; index < ranges.length;) {
-    const start = ranges[index]![0];
-    let end = ranges[index]![1];
-    while (++index < ranges.length && ranges[index]![0] < end) end = Math.max(end, ranges[index]![1]);
-    result += text.slice(from, start) + placeholder(text.slice(start, end));
-    from = end;
+function replaceRanges(text: string, ranges: Ranges, placeholder: (part: string) => string): string {
+  if (!ranges.length) return text;
+  // One number per range sorts by start, then by the longer range first.
+  const size = text.length + 1, sorted = new Float64Array(ranges.length / 2);
+  for (let index = 0; index < sorted.length; index++) sorted[index] = ranges[2 * index]! * size + text.length - ranges[2 * index + 1]!;
+  sorted.sort();
+  const parts: string[] = [];
+  let from = 0, start = -1, end = 0;
+  const close = () => { if (start >= 0) { parts.push(text.slice(from, start), placeholder(text.slice(start, end))); from = end; } };
+  for (const packed of sorted) {
+    const next = Math.floor(packed / size), stop = text.length - packed % size;
+    if (start < 0 || next >= end) { close(); start = next; end = stop; }
+    else end = Math.max(end, stop);
   }
-  return result + text.slice(from);
+  close();
+  parts.push(text.slice(from));
+  return parts.join("");
 }
 
-// A text while 0.1.8's replacement is replayed on it, with the range of the
-// original text behind each character once something was replaced.
-type Replay = { text: string; origin?: Range[] };
-function replay(view: Replay, values: readonly string[], ranges: Range[]): Replay {
+// A text while 0.1.8's replacement is replayed on it. Its runs name the original
+// text behind it, as four numbers each: start in this text, start and end in the
+// original, and 1 when the run stands for a hidden value as a whole.
+type Replay = { text: string; runs: number[] };
+const unchanged = (text: string): Replay => ({ text, runs: [0, 0, text.length, 0] });
+function replay(view: Replay, values: readonly string[], ranges: Ranges): Replay {
   for (const value of values) {
-    if (!view.text.includes(value)) continue;
-    const { origin } = view, moved: Range[] = [];
-    const behind = (index: number): Range => origin ? origin[index]! : [index, index + 1];
-    let text = "";
-    let from = 0;
-    for (const piece of view.text.split(value)) {
-      if (from) {
-        const hidden: Range = [behind(from - value.length)[0], behind(from - 1)[1]];
-        ranges.push(hidden);
-        text += PLACEHOLDER;
-        for (let index = 0; index < PLACEHOLDER.length; index++) moved.push(hidden);
+    let at = view.text.indexOf(value);
+    if (at === -1) continue;
+    const { text, runs } = view, next: number[] = [];
+    let run = 0, from = 0, length = 0;
+    const move = (end: number, hide: boolean) => {
+      let first = -1, last = 0;
+      while (from < end) {
+        const stop = runs[run + 4] ?? text.length, till = Math.min(stop, end), whole = runs[run + 3]!;
+        const start = whole ? runs[run + 1]! : runs[run + 1]! + from - runs[run]!;
+        last = whole ? runs[run + 2]! : start + till - from;
+        if (first < 0) first = start;
+        if (!hide) { next.push(length, start, last, whole); length += till - from; }
+        from = till;
+        if (from === stop) run += 4;
       }
-      text += piece;
-      for (let index = 0; index < piece.length; index++) moved.push(behind(from + index));
-      from += piece.length + value.length;
-    }
-    view = { text, origin: moved };
+      if (hide) { next.push(length, first, last, 1); length += PLACEHOLDER.length; ranges.push(first, last); }
+    };
+    for (; at !== -1; at = text.indexOf(value, from)) { move(at, false); move(at + value.length, true); }
+    move(text.length, false);
+    view = { text: text.replaceAll(value, () => PLACEHOLDER), runs: next };
   }
   return view;
 }
@@ -101,6 +113,21 @@ function linkPasswords(value: string): string[] {
   const password = URL.canParse(url) ? new URL(url).password : "";
   if (!password) return [];
   try { return [password, decodeURIComponent(password)]; } catch { return [password]; }
+}
+
+// Also reads each link inside a text, from its scheme to the next space or link.
+function linkPasswordsWithin(text: string): string[] {
+  const found = linkPasswords(text);
+  for (let mark = text.indexOf("://"), last = 0; mark !== -1;) {
+    let start = mark;
+    while (start > last && /[a-z0-9+.-]/i.test(text[start - 1]!)) start--;
+    last = mark + 3;
+    const next = text.indexOf("://", last);
+    const link = text.slice(start, next === -1 ? undefined : next).replace(/^[^a-z]+/i, "").split(/\s/, 1)[0]!;
+    if (link.includes("@")) found.push(...linkPasswords(link));
+    mark = next;
+  }
+  return found;
 }
 
 /**
@@ -141,7 +168,7 @@ export class SecretRedactor {
     if (this.earlier.size !== this.known.at(-1)!.length) this.known.push(longestFirst(this.earlier));
     this.knownForms = new Map(this.forms);
   }
-  private asKnown(value: string): string { return replay({ text: value }, this.known.at(-1)!, []).text; }
+  private asKnown(value: string): string { return replay(unchanged(value), this.known.at(-1)!, []).text; }
 
   /** Registers a vendor secret as sent and as 0.1.8 read it. */
   addFromAnswer(value: string): void {
@@ -150,12 +177,12 @@ export class SecretRedactor {
     this.addEarlier(this.asKnown(value));
   }
 
-  /** Registers the password of a link, whether it parses as sent, only as 0.1.8 read it, or only without every known value. */
+  /** Registers the password of every link, whether it parses as sent, only as 0.1.8 read it, or only without every known value. */
   addLinkPassword(value: string): boolean {
     const hidden: string[] = [];
     const masked = replaceRanges(value, this.search(value, this.knownForms), (part) => `***${hidden.push(part) - 1}***`);
-    const restored = linkPasswords(masked).map((password) => password.replace(/\*\*\*(\d+)\*\*\*/g, (token, index) => hidden[Number(index)] ?? token));
-    const sent = [...linkPasswords(value), ...restored], read = linkPasswords(this.asKnown(value));
+    const restored = linkPasswordsWithin(masked).map((password) => password.replace(/\*\*\*(\d+)\*\*\*/g, (token, index) => hidden[Number(index)] ?? token));
+    const sent = [...linkPasswordsWithin(value), ...restored], read = linkPasswords(this.asKnown(value));
     for (const password of sent) this.add(password, false);
     for (const password of read) {
       this.addEarlier(password);
@@ -164,13 +191,13 @@ export class SecretRedactor {
     return sent.length > 0 || read.length > 0;
   }
 
-  private search(text: string, forms: ReadonlyMap<string, boolean>): Range[] {
-    const ranges: Range[] = [];
+  private search(text: string, forms: ReadonlyMap<string, boolean>): Ranges {
+    const ranges: Ranges = [];
     for (const [form, open] of forms) {
       const wanted = compileForm(form);
       for (let at = indexOfForm(text, wanted, 0); at !== -1; at = indexOfForm(text, wanted, at + 1)) {
         base64End.lastIndex = at + form.length;
-        ranges.push([at, open && base64End.test(text) ? base64End.lastIndex : at + form.length]);
+        ranges.push(at, open && base64End.test(text) ? base64End.lastIndex : at + form.length);
       }
     }
     return ranges;
@@ -182,7 +209,7 @@ export class SecretRedactor {
     // 0.1.8 replaced the known values in the answer, then every value in each field and in the finished output.
     const seen = new Set<string>();
     for (const known of this.known) {
-      const answer = replay({ text: value }, known, ranges);
+      const answer = replay(unchanged(value), known, ranges);
       if (seen.has(answer.text)) continue;
       seen.add(answer.text);
       replay(replay(answer, this.sorted, ranges), this.sorted, ranges);
