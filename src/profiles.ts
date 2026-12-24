@@ -129,7 +129,9 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
   return { configPath, statePath: () => toolDirectory("state", env, platform, home), readOnly, hosted, access, load, select, credentials, status, list, redactor };
 }
 
-export type Access = { writes: boolean; operations?: readonly string[]; deletes: boolean; downloads: boolean; showSecrets: boolean; earlierSecrets: boolean; forcedReadOnly: boolean; hosted: boolean };
+/** Whether a refused write reports the vendor's reason or only the tool's own fixed text. */
+export type Refusals = "vendor" | "fixed";
+export type Access = { writes: boolean; operations?: readonly string[]; deletes: boolean; downloads: boolean; showSecrets: boolean; earlierSecrets: boolean; refusals: Refusals; forcedReadOnly: boolean; hosted: boolean };
 /**
  * No setting allows reads, downloads and writes; settings that are present only restrict.
  * Hosted runs keep the earlier closed defaults for absent settings, because Artium decides access there.
@@ -143,6 +145,6 @@ export function profileAccess(profile: SelectedProfile, forcedReadOnly: boolean,
   return {
     writes: allowed, ...(operations ? { operations } : {}), deletes: allowed && (writes.allowDeletes ?? (!hosted && writes.operations === undefined)),
     downloads: !closed && (profile.downloads?.allow ?? !hosted), showSecrets: profile.showSecrets === true,
-    earlierSecrets: hosted && !setsSecrets, forcedReadOnly, hosted,
+    earlierSecrets: hosted && !setsSecrets, refusals: hosted && profile.showSecrets !== true ? "fixed" : "vendor", forcedReadOnly, hosted,
   };
 }

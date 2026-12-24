@@ -1,6 +1,7 @@
 import { AxiError } from "axi-sdk-js";
 import { z } from "zod";
 import { prepareResourceRead, resourceReadDefinition } from "./resource-reads.js";
+import type { TargetRule } from "./targets.js";
 
 export const computerWrites: Record<string, string[]> = {
   "computer authorise": ["/v3/Computers/Authorise"],
@@ -15,10 +16,10 @@ const definition = resourceReadDefinition("computer list", "/v3/Computers");
 export const computerWriteFilters = Object.fromEntries(Object.entries(definition.flags).filter(([flag]) => !["fields", "limit", "all", "cursor", "sort"].includes(flag)));
 function invalid(message: string): never { throw new AxiError(message, "VALIDATION_ERROR", ["Run the command with --help"]); }
 
-export function prepareComputerWrite(command: string, inputIds: string[], flags: Map<string, string>) {
+export function prepareComputerWrite(command: string, inputIds: string[], flags: Map<string, string>, targets: TargetRule) {
   const paths = computerWrites[command];
   if (!paths) return undefined;
-  const selection = prepareComputerSelection(inputIds, flags, command.endsWith(" request"), command === "computer authorise");
+  const selection = prepareComputerSelection(inputIds, flags, targets, command.endsWith(" request"), command === "computer authorise");
   const { ids, query, filter } = selection;
   const single = command.endsWith(" request");
   const group = flags.get("--group")?.toLowerCase();
@@ -45,13 +46,13 @@ export function prepareComputerWrite(command: string, inputIds: string[], flags:
   };
 }
 
-export function prepareComputerSelection(inputIds: string[], flags: Map<string, string>, single = false, allowFilters = true) {
+export function prepareComputerSelection(inputIds: string[], flags: Map<string, string>, targets: TargetRule, single = false, allowFilters = true) {
   const ids = inputIds.map((id) => id.toLowerCase());
   const filterFlags = new Map([...flags].filter(([flag]) => Object.hasOwn(computerWriteFilters, flag.slice(2))));
   const filtered = filterFlags.size > 0;
   if ([...filterFlags.values()].some((value) => !value.trim())) invalid("Filter values must not be blank");
   if (filtered && (!allowFilters || ids.length)) invalid("Filters are not supported here or cannot be combined with IDs");
-  if (!filtered && (!ids.length || (single && ids.length > 1) || new Set(ids).size !== ids.length || ids.some((id) => !uuid.safeParse(id).success))) invalid(single ? "Provide exactly one computer UUID" : "Provide distinct computer UUIDs or a supported filter selection");
+  if (!filtered && (!ids.length || (single && ids.length > 1) || !targets.accepts(ids))) invalid(single ? "Provide exactly one computer UUID" : `Provide ${targets.distinct} computer UUIDs or a supported filter selection`);
   const query = filtered ? prepareResourceRead("computer list", filterFlags, definition)!.query : undefined;
   const filter: Record<string, unknown> = {};
   if (query) for (const parameter of definition.filters) {

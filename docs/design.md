@@ -20,9 +20,11 @@ For event ingestion-time and search-window semantics, see [What it covers](../RE
 The API account's tenant roles decide access, and profile settings only restrict, as described in [the configuration guide](configuration.md#reads-writes-and-secrets).
 Writes require BEYONDTRUST_AXI_READ_ONLY not to be true, no profile restriction against the operation, validation and re-read, preview, --execute with exact --confirm, then durable redacted intent before one send.
 Deletes also require that no delete restriction applies and exact --confirm-delete.
-An HTTP 401 or 403 answer to a write is a definite refusal and reports the API's reason, while a lost answer stays OUTCOME_UNKNOWN.
+An HTTP 401 or 403 answer to a write is a definite refusal and reports the API's reason, except in a hosted run without showSecrets, which keeps 0.1.8's fixed text and never reads that answer's body, while a lost answer stays OUTCOME_UNKNOWN.
 Under Artium, absent settings keep writes, deletes and downloads off.
-Explicit IDs have no maximum because the vendor schema sets none, and bulk filters have no maximum either. Bulk filters count matches with GET /v3/Computers, preview count and first 20 hosts, and bind count into confirmation.
+Explicit IDs have no maximum because the vendor schema sets none, and bulk filters have no maximum either.
+A hosted run refuses more than 20 explicit targets before any request, as 0.1.8 did, and src/targets.ts owns that rule.
+Bulk filters count matches with GET /v3/Computers, preview count and first 20 hosts, and bind count into confirmation.
 Bulk previews warn that the server re-applies filters at execution; an unfiltered all-computers selection is refused.
 Inputs cap at 10 MiB with SHA-256 bound into confirmation.
 Policy Editor addition and deletion arrays must never be mixed.
